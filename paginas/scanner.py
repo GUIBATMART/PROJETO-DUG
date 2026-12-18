@@ -7,7 +7,8 @@ import streamlit as st
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from comum import (FONTES, ORIGEM_YAHOO, dsa_analisa, dsa_dados_exemplo,  # noqa: E402
-                   dsa_extrai_dados_ouro, dsa_grafico_simulador, dsa_le_csv_mt5, dsa_para_m15)
+                   dsa_extrai_dados_ouro, dsa_le_csv_mt5, dsa_para_m15)
+from grafico_simulador import dsa_grafico_simulador
 
 st.sidebar.title("Instruções")
 st.sidebar.markdown("""
