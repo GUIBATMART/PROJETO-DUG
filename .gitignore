@@ -7,3 +7,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.zip
+
+# ultimo dado real baixado (gerado pelo app)
+dados_salvos/

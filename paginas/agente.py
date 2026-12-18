@@ -3,6 +3,7 @@
 import os
 import sys
 
+import pandas as pd
 import streamlit as st
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -27,17 +28,32 @@ tem_chave = bool(os.getenv("GROQ_API_KEY", "").strip())
 if not tem_chave:
     st.warning("Configure GROQ_API_KEY (no .env ou nos Secrets do Streamlit) para usar o agente.")
 
+# ultimo dado real que deu certo: usado se o Yahoo falhar (para nao ficar em branco)
+_SALVO = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dados_salvos", "ouro_m15.pkl")
 try:
     hist = dsa_extrai_dados_ouro()
 except Exception:
     hist = None
+origem = ORIGEM_YAHOO
+if hist is not None and len(hist) >= 50:
+    try:
+        os.makedirs(os.path.dirname(_SALVO), exist_ok=True)
+        hist.to_pickle(_SALVO)
+    except OSError:
+        pass
+else:
+    try:
+        hist = pd.read_pickle(_SALVO)
+        origem = ORIGEM_YAHOO + " — o Yahoo não respondeu agora; usando os últimos dados salvos"
+    except Exception:
+        hist = None
 if hist is None or len(hist) < 50:
     st.error("O Yahoo Finance não devolveu os dados do ouro agora. Tente de novo em alguns minutos.")
     if st.button("Tentar de novo"):
         dsa_extrai_dados_ouro.clear()
         st.rerun()
     st.stop()
-dados = {"hist": hist, "origem": ORIGEM_YAHOO}
+dados = {"hist": hist, "origem": origem}
 dados["so_bos"] = so_bos
 st.session_state["dsa_dados"] = dados
 

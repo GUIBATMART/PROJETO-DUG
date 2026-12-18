@@ -18,6 +18,8 @@ import streamlit as st
 import yfinance as yf
 
 _ARQUIVO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "grafico", "simulador.html")
+# ultimo dado real que deu certo (para nao ficar em branco se o Yahoo falhar)
+_SALVO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dados_salvos", "ouro.json")
 
 
 def _escopo_seletor(sel):
@@ -87,10 +89,19 @@ def _fragmento(_mtime):
     js = _troca(js, "const ptrs=new Map();",
                 "for(const ev of ['gesturestart','gesturechange','gestureend'])$('wrap').addEventListener(ev,e=>e.preventDefault(),{passive:false});\n"
                 "$('wrap').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});\nconst ptrs=new Map();")
-    # comeca com as velas reais que o app manda (window.DUG_DATA); nada de dados inventados
+    # comeca com as velas reais que o app manda (window.DUG_DATA). Se o app nao tiver nada
+    # (Yahoo fora e nada salvo no servidor), usa o ultimo dado salvo neste aparelho (localStorage).
+    js = _troca(js, "function draw(){", "function draw(){if(!D)return;")
+    js = _troca(js, "function panel(){", "function panel(){if(!D)return;")
+    js = _troca(js, "function setNow(i){", "function setNow(i){if(!D)return;")
+    js = _troca(js, "function play(){", "function play(){if(!D)return;")
     js = _troca(js, "load(synth(4127),'dados de exemplo');",
-                "load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'ouro real');"
-                "if(window.DUG_INFO)$('msg').textContent=window.DUG_INFO;\n"
+                "{let dd=window.DUG_DATA,lab=window.DUG_LABEL,inf=window.DUG_INFO;"
+                "if(Array.isArray(dd)&&dd.length>50){if(window.DUG_FRESCO){try{localStorage.setItem('lps-ultimo',JSON.stringify({d:dd,l:lab,i:inf}))}catch(e){}}}"
+                "else{try{const sv=JSON.parse(localStorage.getItem('lps-ultimo')||'null');"
+                "if(sv&&Array.isArray(sv.d)){dd=sv.d;lab=sv.l;inf='O Yahoo não respondeu agora. Mostrando os últimos dados salvos neste aparelho. '+(sv.i||'')}}catch(e){}}"
+                "if(Array.isArray(dd)&&dd.length>50){load(dd.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),lab||'ouro real');if(inf)$('msg').textContent=inf}"
+                "else{$('msg').textContent='O Yahoo não respondeu e ainda não há dados salvos. Toque em Atualizar dados reais daqui a alguns minutos.'}}\n"
                 "$('real').addEventListener('click',()=>{pause();$('real').textContent='Baixando...';$('real').disabled=true;"
                 "const u=new URL(location.href);u.searchParams.set('atualizar',Date.now());location.href=u.href});")
     # O Streamlit filtra o HTML (DOMPurify) e apaga <script> com texto parecido com tag;
@@ -119,18 +130,49 @@ def dsa_ouro_real(ticker="GC=F"):
     return None, None
 
 
+def _salva(velas, tf):
+    try:
+        os.makedirs(os.path.dirname(_SALVO), exist_ok=True)
+        tmp = _SALVO + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"tf": tf, "velas": velas}, f, separators=(",", ":"))
+        os.replace(tmp, _SALVO)
+    except OSError:
+        pass
+
+
+def _carrega():
+    try:
+        with open(_SALVO, encoding="utf-8") as f:
+            d = json.load(f)
+        return d["velas"], d["tf"]
+    except (OSError, ValueError, KeyError):
+        return None, None
+
+
+def _quando(epoch):
+    return pd.Timestamp(epoch, unit="s", tz="UTC").strftime("%d/%m %H:%M")
+
+
 def _dados_reais_js():
     hist, tf = dsa_ouro_real()
-    if hist is None:
-        return None
-    velas = [[int(t.timestamp()), round(float(o), 2), round(float(hi), 2), round(float(lo), 2), round(float(c), 2)]
-             for t, o, hi, lo, c in zip(hist.index, hist["Open"], hist["High"], hist["Low"], hist["Close"])]
-    ultima = hist.index[-1].tz_convert("UTC").strftime("%d/%m %H:%M")
+    fresco = hist is not None
+    if fresco:
+        velas = [[int(t.timestamp()), round(float(o), 2), round(float(hi), 2), round(float(lo), 2), round(float(c), 2)]
+                 for t, o, hi, lo, c in zip(hist.index, hist["Open"], hist["High"], hist["Low"], hist["Close"])]
+        _salva(velas, tf)
+        aviso = ""
+    else:
+        velas, tf = _carrega()
+        if velas is None:     # nada no servidor: o navegador tenta o que salvou no aparelho
+            return "window.DUG_DATA=null;window.DUG_FRESCO=false;"
+        aviso = "O Yahoo não respondeu agora. Mostrando os últimos dados salvos. "
     rotulo = f"ouro real · Yahoo {tf}"                     # curto: aparece ao lado do Replay
-    info = (f"Dados reais: ouro futuro GC=F (Yahoo, {tf}, última vela {ultima} UTC). "
+    info = (aviso + f"Dados reais: ouro futuro GC=F (Yahoo, {tf}, última vela {_quando(velas[-1][0])} UTC). "
             "Pode diferir alguns dólares do XAUUSD da corretora.")
     return ("window.DUG_DATA=" + json.dumps(velas, separators=(",", ":")) + ";window.DUG_LABEL="
-            + json.dumps(rotulo) + ";window.DUG_INFO=" + json.dumps(info) + ";")
+            + json.dumps(rotulo) + ";window.DUG_INFO=" + json.dumps(info)
+            + ";window.DUG_FRESCO=" + ("true" if fresco else "false") + ";")
 
 
 def dsa_simulador():
@@ -140,11 +182,5 @@ def dsa_simulador():
         del st.query_params["atualizar"]
     with st.spinner("Baixando as velas reais do ouro..."):
         dados = _dados_reais_js()
-    if dados is None:
-        st.error("O Yahoo Finance não devolveu os dados do ouro agora. Tente de novo em alguns minutos.")
-        if st.button("Tentar de novo"):
-            dsa_ouro_real.clear()
-            st.rerun()
-        return
     dados = dados.replace("<", "\\u003c")
     st.html("<script>" + dados + "</script>" + _fragmento(os.path.getmtime(_ARQUIVO)), unsafe_allow_javascript=True)

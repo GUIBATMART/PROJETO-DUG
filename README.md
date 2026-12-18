@@ -29,7 +29,9 @@ Só usa velas fechadas: o que é marcado não muda depois (sem repintura).
   níveis, CHoCH/BOS, POI, X amarelo no retorno, replay, setups, alertas e parâmetros.
 - Só **dados reais**: abre com as velas de 1 minuto do ouro futuro GC=F no Yahoo Finance (últimos 7 dias;
   se o M1 não vier, usa M5 ou M15). Pode diferir alguns dólares do XAUUSD da corretora.
-  **Atualizar dados reais** busca as velas mais novas. Se o Yahoo falhar, aparece o aviso e o botão "Tentar de novo".
+  **Atualizar dados reais** busca as velas mais novas.
+- O último dado real que deu certo fica **salvo** (no servidor, em `dados_salvos/`, e no navegador do aparelho).
+  Se o Yahoo falhar, o app mostra esse último dado com um aviso, em vez de ficar em branco.
 - A lua no canto de cima à direita troca o site entre escuro e claro (abre sempre no escuro).
 
 **Agente de IA** (página própria)
