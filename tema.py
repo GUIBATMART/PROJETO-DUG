@@ -5,7 +5,14 @@
   e a pagina do Streamlit Cloud em volta do app, que o Safari usa para pintar as barras do iPhone).
 - A escolha vale so ate fechar a aba (sessionStorage).
 """
+import base64
+import os
+
 import streamlit as st
+
+_PASTA = os.path.dirname(os.path.abspath(__file__))
+with open(os.path.join(_PASTA, "imagens", "logo_claro.svg"), "rb") as _f:
+    _LOGO_CLARO = "data:image/svg+xml;base64," + base64.b64encode(_f.read()).decode("ascii")
 
 ESCURO, CLARO = "#1a1a19", "#ffffff"   # mesmos fundos do simulador
 
@@ -29,6 +36,8 @@ _CSS_CLARO = (
     "[data-testid=stBaseButton-secondary],[data-testid=stExpander] details,[data-testid=stExpander] summary,"
     "[data-testid=stFileUploaderDropzone]{background:" + CLARO + "!important;border-color:#c4c4bf!important}"
     "[data-testid=stChatMessage]{background:#f5f5f3!important}"
+    # logo com o texto escuro
+    "img.stLogo{content:url('" + _LOGO_CLARO + "')}"
 )
 
 # Sem "<" seguido de letra no texto do script: o Streamlit apaga scripts assim (filtro DOMPurify).

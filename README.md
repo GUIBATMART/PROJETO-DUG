@@ -1,4 +1,8 @@
-# PROJETO DUG — Scanner de Liquidez e POI XAUUSD
+<img src="imagens/logo_escuro.svg" alt="Dug Business" height="40">
+
+# Dug Business — Scanner de Liquidez e POI XAUUSD
+
+Site: https://tradedug.streamlit.app · repositório PROJETO-DUG
 
 Projeto completo do scanner de liquidez do XAUUSD. **Nada aqui envia ordens.**
 
@@ -65,6 +69,8 @@ streamlit run streamlit_app.py
 | `requirements.txt` | dependências |
 | `.env.example` | modelo do `.env` (nunca suba o `.env` para o GitHub) |
 | `MQL5/Indicators/LiquidityPOIScanner/` | indicador MT5 (detalhes abaixo) |
+| `imagens/` | logo Dug Business (escuro/claro) e ícone do site |
+| `tema.py` | modo escuro/claro do site inteiro (abre no escuro) |
 | `docs/ESPECIFICACAO_METODOLOGIA.md` | todas as regras combinadas, decisões e pendências |
 
 ## Avisos
