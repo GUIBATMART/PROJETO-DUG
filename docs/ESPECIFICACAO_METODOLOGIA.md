@@ -241,6 +241,7 @@ Hoje aceita os dois e o alerta diz qual foi.
 
 - **Captura com fechamento além do nível:** pergunta enviada ao Cleverson (conta como captura ou já é
   rompimento?). Até a resposta, **mantém os dois jeitos**: o app aceita pavio e fechamento além e marca qual foi.
-- **Avisos fora do MT5:** Telegram ou e-mail (Etapa 6). Ainda vamos decidir o melhor caminho.
+- **Avisos fora do MT5 (Etapa 6):** escolhido o **Discord**; o EA `LiqScannerAvisos` também aceita Telegram.
+  Indicador grava a fila (`InpQueue`) → EA envia por WebRequest. Falta compilar e testar no MT5.
 - **Repositório:** daqui pra frente o projeto inteiro fica só no **PROJETO-DUG** (indicador MT5, simulador,
   app Streamlit com o agente e esta especificação). O repositório Trade não recebe mais atualizações.

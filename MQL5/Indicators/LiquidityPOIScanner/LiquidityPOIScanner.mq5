@@ -109,6 +109,8 @@ input bool                InpPopup            = true;         // Janela de alert
 input bool                InpPush             = false;        // Notificacao no celular (push)
 input bool                InpSound            = false;        // Som
 input string              InpSoundFile        = "alert.wav";  // Arquivo de som
+input bool                InpQueue            = false;        // Enviar para Discord/Telegram (precisa do EA LiqScannerAvisos)
+input string              InpQueueFile        = "LiqScanner_avisos.txt"; // Fila de avisos (MQL5/Files)
 
 input group "=== Exportacao / testes ==="
 input bool                InpExportCSV        = false;        // Gravar eventos e setups em CSV (MQL5/Files)
@@ -206,6 +208,8 @@ int OnInit()
    g_notify.sound     = InpSound;
    g_notify.log       = true;
    g_notify.soundFile = InpSoundFile;
+   g_notify.queue     = InpQueue;
+   g_notify.queueFile = InpQueueFile;
 
    IndicatorSetString(INDICATOR_SHORTNAME, "LiquidityPOIScanner (" + LiqTfName(g_tfC) + "/" +
                       LiqTfName(g_tfS) + "/" + LiqTfName(g_tfE) + ")");

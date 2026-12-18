@@ -1,7 +1,9 @@
 //+------------------------------------------------------------------+
 //| LiqScanner/Alerts.mqh                                            |
-//| Notificacoes. Ponto unico de saida: na Etapa 6 o Telegram entra  |
-//| aqui (WebRequest) sem mexer no resto do codigo.                  |
+//| Notificacoes. Ponto unico de saida.                              |
+//| Etapa 6: indicador nao pode usar WebRequest, entao cada alerta   |
+//| vai para um arquivo de fila (MQL5/Files) que o EA                |
+//| LiqScannerAvisos le e manda para o Discord e/ou o Telegram.      |
 //+------------------------------------------------------------------+
 #ifndef LIQSCANNER_ALERTS_MQH
 #define LIQSCANNER_ALERTS_MQH
@@ -16,7 +18,26 @@ struct SLiqNotify
    bool   sound;
    bool   log;
    string soundFile;
+   bool   queue;      // gravar na fila do EA LiqScannerAvisos (Discord/Telegram)
+   string queueFile;  // nome do arquivo em MQL5/Files
   };
+
+//--- acrescenta uma linha na fila de avisos (uma linha por alerta)
+void LiqQueueAppend(const string file, const string msg)
+  {
+   int h = FileOpen(file, FILE_READ | FILE_WRITE | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_TXT | FILE_ANSI);
+   if(h == INVALID_HANDLE)
+     {
+      Print("LiqScanner: nao consegui abrir a fila de avisos ", file, " (erro ", GetLastError(), ")");
+      return;
+     }
+   FileSeek(h, 0, SEEK_END);
+   string linha = msg;
+   StringReplace(linha, "\r", " ");
+   StringReplace(linha, "\n", " ");
+   FileWriteString(h, linha + "\r\n");
+   FileClose(h);
+  }
 
 string LiqTfName(const ENUM_TIMEFRAMES tf)
   {
@@ -67,7 +88,8 @@ void LiqNotify(const SLiqNotify &cfg, const string msg)
       SendNotification(msg);
    if(cfg.sound)
       PlaySound(cfg.soundFile);
-   // Etapa 6: envio para Telegram aqui.
+   if(cfg.queue)
+      LiqQueueAppend(cfg.queueFile, msg);   // Etapa 6: o EA LiqScannerAvisos envia
   }
 
 

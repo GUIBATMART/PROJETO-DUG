@@ -89,7 +89,9 @@ MQL5/Indicators/LiquidityPOIScanner/
     ├── Liquidity.mqh            ← ETAPAS 1 e 2: liquidez e captura (M15)
     ├── Setups.mqh               ← ETAPAS 3, 4 e 5: CHoCH + BOS, POI, retorno (M5 / M1)
     ├── Draw.mqh                 ← desenho no gráfico
-    └── Alerts.mqh               ← notificações (ponto de entrada do Telegram na Etapa 6)
+    └── Alerts.mqh               ← notificações (grava a fila do Discord/Telegram)
+MQL5/Experts/LiquidityPOIScanner/
+└── LiqScannerAvisos.mq5         ← EA que envia a fila para o Discord/Telegram (não opera)
 ```
 
 ### Instalação
@@ -187,6 +189,35 @@ Nota: **A+** ≥ 5, **A** ≥ 3, **B** abaixo. `MinScoreAlert` filtra os alertas
 - Push no celular: ative `Notificação no celular` e configure o MetaQuotes ID em *Ferramentas → Opções → Notificações*.
 - Recalcula no fechamento de cada vela M1. Alerta só eventos que acabaram de acontecer; **nunca** alerta histórico ao carregar o indicador.
 
+### Avisos no Discord e/ou Telegram (Etapa 6)
+
+No MT5 o indicador não pode acessar a internet. Por isso: o indicador grava cada alerta numa fila
+(`MQL5/Files/LiqScanner_avisos.txt`) e o EA **`LiqScannerAvisos`** lê a fila e envia.
+O EA **não opera**: não tem nenhuma função de ordem.
+
+**1. Pegar o endereço de destino**
+- **Discord:** no seu servidor, clique na engrenagem do canal → **Integrações → Webhooks → Novo webhook → Copiar URL do webhook**.
+- **Telegram:** no Telegram, fale com **@BotFather** → `/newbot` → copie o **token**. Mande qualquer mensagem
+  para o seu bot e pegue o **chat ID** abrindo `https://api.telegram.org/bot<TOKEN>/getUpdates` no navegador
+  (campo `"chat":{"id": ...}`).
+
+**2. Liberar a internet no MT5**
+- **Ferramentas → Opções → Expert Advisors → Permitir WebRequest para as URLs listadas** e adicione
+  `https://discord.com` e/ou `https://api.telegram.org`.
+
+**3. Instalar o EA**
+- Copie `MQL5/Experts/LiquidityPOIScanner/LiqScannerAvisos.mq5` para a pasta `MQL5/Experts/` do MT5 e compile (F7).
+- Arraste o EA para **outro gráfico** (o EA e o indicador não precisam estar no mesmo) e cole o webhook e/ou
+  o token + chat ID. Ative **Algo Trading** (o botão só libera o EA rodar; ele não manda ordens).
+- Ao iniciar ele manda uma **mensagem de teste**. Se não chegar, veja a aba **Experts** do MT5.
+
+**4. Ligar no indicador**
+- Nas entradas do `LiquidityPOIScanner`, grupo **Alertas**: `Enviar para Discord/Telegram` = **true**.
+- Os alertas que vão para lá são os mesmos da janela de alerta (válido formado, captura do válido, X amarelo…).
+
+Cuidados: o webhook e o token são **senhas**. Não poste em lugar público nem suba para o GitHub.
+O MT5 precisa ficar aberto (no PC ou numa VPS) para os avisos saírem.
+
 ### Validação com operações reais
 
 Ative **Gravar eventos em CSV**. Em `MQL5/Files/`:
@@ -208,7 +239,8 @@ Compare com suas operações reais para calibrar os parâmetros.
 
 - **Captura com fechamento além do nível:** pergunta enviada ao Cleverson (captura ou rompimento?).
   Até a resposta, o app e o indicador aceitam os dois jeitos e marcam qual foi (pavio / fechou além).
-- **Avisos fora do MT5:** Telegram ou e-mail (Etapa 6). Ainda vamos decidir o melhor caminho.
+- **Avisos fora do MT5:** EA `LiqScannerAvisos` pronto para Discord e Telegram (ainda não compilado/testado no MT5).
+  E-mail ficou de fora por enquanto.
 
 # Roadmap
 
@@ -219,5 +251,6 @@ Compare com suas operações reais para calibrar os parâmetros.
 - [x] Etapa 5: retorno ao POI: X amarelo + alerta
 - [ ] Refino do POI no M1, inducement, divergência
 - [x] App web com o simulador e o agente de IA (tradedug.streamlit.app)
-- [ ] Etapa 6: avisos por Telegram ou e-mail, dashboard, estatísticas
+- [x] Etapa 6: avisos no Discord/Telegram (EA `LiqScannerAvisos`; falta testar no MT5)
+- [ ] Dashboard e estatísticas
 - [ ] Liquidez de sessão / diária / semanal
