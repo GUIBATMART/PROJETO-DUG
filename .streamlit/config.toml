@@ -1,2 +1,6 @@
 [theme]
 base = "dark"
+# mesmo fundo escuro do simulador, para nao ter emenda
+backgroundColor = "#1a1a19"
+secondaryBackgroundColor = "#2a2a28"
+textColor = "#ecebe6"
