@@ -4,6 +4,7 @@
 - O botao "Modo claro/escuro" do simulador troca o site todo (Streamlit, barra lateral, aba do agente
   e a pagina do Streamlit Cloud em volta do app, que o Safari usa para pintar as barras do iPhone).
 - A escolha vale so ate fechar a aba (sessionStorage).
+- Esconde os botoes do canto de cima do cabecalho (Share, Deploy, menu...).
 """
 import base64
 import os
@@ -16,13 +17,20 @@ with open(os.path.join(_PASTA, "imagens", "logo_claro.svg"), "rb") as _f:
 
 ESCURO, CLARO = "#1a1a19", "#ffffff"   # mesmos fundos do simulador
 
-_CSS_ESCURO = (
+# Esconde os botoes do canto de cima (Share, estrela, lapis, GitHub, Deploy, menu).
+# O ">>" da barra lateral e a logo continuam.
+_CSS_BASE = (
+    "[data-testid=stToolbarActions],[data-testid=stMainMenu],"
+    "[data-testid=stAppDeployButton],.stAppDeployButton,.stDeployButton{display:none!important}"
+)
+
+_CSS_ESCURO = _CSS_BASE + (
     "html,body,.stApp,[data-testid=stAppViewContainer],[data-testid=stHeader],"
     "[data-testid=stBottom],[data-testid=stBottom]>div{background:" + ESCURO + "!important}"
     "html{color-scheme:dark}"
 )
 
-_CSS_CLARO = (
+_CSS_CLARO = _CSS_BASE + (
     "html,body,.stApp,[data-testid=stAppViewContainer],[data-testid=stHeader],"
     "[data-testid=stBottom],[data-testid=stBottom]>div{background:" + CLARO + "!important}"
     "html{color-scheme:light}"

@@ -4,3 +4,7 @@ base = "dark"
 backgroundColor = "#1a1a19"
 secondaryBackgroundColor = "#2a2a28"
 textColor = "#ecebe6"
+
+[client]
+# esconde os menus de desenvolvedor para quem visita
+toolbarMode = "minimal"
