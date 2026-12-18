@@ -27,7 +27,9 @@ Só usa velas fechadas: o que é marcado não muda depois (sem repintura).
 **Scanner de Liquidez**
 - O simulador do scanner, igual ao site publicado: gráfico M1/M5/M15 (arrastar, pinça/roda para zoom),
   níveis, CHoCH/BOS, POI, X amarelo no retorno, replay, setups, alertas e parâmetros.
-- Dados de exemplo ou CSV de barras do MT5 importado no próprio simulador.
+- Dados de exemplo ou **Dados reais (ouro)**: velas de 1 minuto do ouro futuro GC=F no Yahoo Finance (últimos 7 dias;
+  se o M1 não vier, usa M5 ou M15). Pode diferir alguns dólares do XAUUSD da corretora.
+- A lua no canto de cima à direita troca o site entre escuro e claro (abre sempre no escuro).
 
 **Agente de IA** (página própria)
 - Chat com o Analista de Liquidez sobre os topos e fundos válidos M15 (fonte escolhida na barra lateral).
