@@ -27,7 +27,7 @@ def dsa_ouro_m1(ticker="GC=F", period="7d"):
 # base=None: o simulador usa os proprios dados de exemplo (igual ao simulador original)
 def dsa_grafico_simulador(base, rotulo, so_bos=False, altura=1250, max_velas=40000):
     if base is None:
-        injeta = f"<script>window.DUG_SO_BOS={'true' if so_bos else 'false'};</script>"
+        injeta = f"<script>window.DUG_EMBED=true;window.DUG_SO_BOS={'true' if so_bos else 'false'};</script>"
         with open(_SIMULADOR, encoding="utf-8") as f:
             html = f.read().replace("<body>", "<body>\n" + injeta, 1)
         components.html(html, height=altura, scrolling=True)
@@ -37,7 +37,7 @@ def dsa_grafico_simulador(base, rotulo, so_bos=False, altura=1250, max_velas=400
              for t, o, h, l, c in zip(b.index, b["Open"], b["High"], b["Low"], b["Close"])]
     dados = json.dumps(velas, separators=(",", ":"))
     texto = json.dumps(rotulo).replace("</", "<\\/")
-    injeta = (f"<script>window.DUG_DATA={dados};window.DUG_LABEL={texto};"
+    injeta = (f"<script>window.DUG_EMBED=true;window.DUG_DATA={dados};window.DUG_LABEL={texto};"
               f"window.DUG_SO_BOS={'true' if so_bos else 'false'};</script>")
     with open(_SIMULADOR, encoding="utf-8") as f:
         html = f.read().replace("<body>", "<body>\n" + injeta, 1)

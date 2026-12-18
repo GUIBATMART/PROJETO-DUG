@@ -498,6 +498,8 @@ themeLabel();
 buildParams();
 // Dentro do app Streamlit: usa as velas enviadas pelo app (window.DUG_DATA = [[t,o,h,l,c],...])
 if(window.DUG_SO_BOS){P.validOnlyBos=true;buildParams()}
+// Dentro do app a altura da janela e a da moldura do Streamlit: usa a altura da tela, como no simulador
+if(window.DUG_EMBED){const fit=()=>{const h=Math.min(window.screen.height||800,window.top===window?innerHeight:1e9);$('wrap').style.height=Math.max(380,Math.min(640,Math.round(.68*h)))+'px'};fit();addEventListener('orientationchange',()=>setTimeout(fit,300))}
 if(Array.isArray(window.DUG_DATA)&&window.DUG_DATA.length>50){
  load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'dados do app')}
 else load(synth(4127),'dados de exemplo');
