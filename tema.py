@@ -53,6 +53,7 @@ _CSS_CLARO = _CSS_BASE + (
     "[data-testid=stBaseButton-secondary],[data-testid=stExpander] details,[data-testid=stExpander] summary,"
     "[data-testid=stFileUploaderDropzone]{background:" + CLARO + "!important;border-color:#c4c4bf!important}"
     "[data-testid=stChatMessage]{background:#f5f5f3!important}"
+    "[data-testid=stMain] #dug-rodape b:not(#a):not(#c):not(#d){color:#B8831A!important}"
     # logo com o texto escuro
     "img.stLogo{content:url('" + _LOGO_CLARO + "')}"
 )
@@ -114,3 +115,29 @@ _JS = """
 
 def dsa_tema():
     st.html("<script>" + _JS + "</script>", unsafe_allow_javascript=True)
+
+
+# Rodape: "Desenvolvido por GBMTECH" + Instagram e WhatsApp
+_INSTA = "https://www.instagram.com/gbmtech_/"
+_ZAP = "https://wa.me/5561983833004"
+_CSS_RODAPE = (
+    "<style>#dug-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1.2rem;"
+    "margin:2.5rem 0 .5rem;padding-top:1rem;border-top:1px solid rgba(128,128,128,.25);"
+    "font-size:.85rem;opacity:.75}"
+    "#dug-rodape a{display:inline-flex;align-items:center;gap:.35rem;color:inherit;text-decoration:none}"
+    "#dug-rodape a:hover{opacity:.7}"
+    "#dug-rodape i{display:inline-block;width:1.05rem;height:1.05rem;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}"
+    "#dug-rodape i.insta{--ic:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202.2c3.2%200%203.6%200%204.8.1%201.2.1%201.8.2%202.2.4.6.2%201%20.5%201.4.9.4.4.7.8.9%201.4.2.4.4%201%20.4%202.2.1%201.3.1%201.6.1%204.8s0%203.6-.1%204.8c-.1%201.2-.2%201.8-.4%202.2-.2.6-.5%201-.9%201.4-.4.4-.8.7-1.4.9-.4.2-1%20.4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6%200-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2%2015.6%202.2%2015.2%202.2%2012s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1%20.9-1.4.4-.4.8-.7%201.4-.9.4-.2%201-.4%202.2-.4C8.4%202.2%208.8%202.2%2012%202.2zm0%201.8c-3.1%200-3.5%200-4.7.1-1.1.1-1.7.2-2.1.4-.5.2-.9.4-1.2.8-.4.4-.6.7-.8%201.2-.2.4-.3%201-.4%202.1C2.7%208.8%202.7%209.2%202.7%2012s0%203.2.1%204.4c.1%201.1.2%201.7.4%202.1.2.5.4.9.8%201.2.4.4.7.6%201.2.8.4.2%201%20.3%202.1.4%201.2.1%201.6.1%204.7.1s3.5%200%204.7-.1c1.1-.1%201.7-.2%202.1-.4.5-.2.9-.4%201.2-.8.4-.4.6-.7.8-1.2.2-.4.3-1%20.4-2.1.1-1.2.1-1.6.1-4.4s0-3.2-.1-4.4c-.1-1.1-.2-1.7-.4-2.1-.2-.5-.4-.9-.8-1.2-.4-.4-.7-.6-1.2-.8-.4-.2-1-.3-2.1-.4C15.5%204%2015.1%204%2012%204zm0%203.1a4.9%204.9%200%201%201%200%209.8%204.9%204.9%200%200%201%200-9.8zm0%208a3.1%203.1%200%201%200%200-6.2%203.1%203.1%200%200%200%200%206.2zm5.1-9.4a1.1%201.1%200%201%201%200%202.3%201.1%201.1%200%200%201%200-2.3z%27/%3E%3C/svg%3E\")}"
+    "#dug-rodape i.zap{--ic:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a10%2010%200%200%200-8.6%2015.1L2%2022l5-1.3A10%2010%200%201%200%2012%202zm0%2018.2c-1.5%200-3-.4-4.2-1.2l-.3-.2-3%20.8.8-2.9-.2-.3A8.2%208.2%200%201%201%2012%2020.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8%201c-.1.2-.3.2-.5.1-.7-.3-1.4-.7-2-1.3-.6-.5-1-1.1-1.4-1.8-.1-.2%200-.4.1-.5l.4-.5.3-.4v-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2%200-.5.1-.7.3-.6.6-.9%201.4-.9%202.2%200%20.9.4%201.8%201%202.6%201.1%201.6%202.5%202.8%204.2%203.5%201.4.6%202%20.6%202.7.5.8-.1%201.5-.6%201.8-1.3.2-.5.2-.9.1-1-.1-.2-.2-.2-.4-.3z%27/%3E%3C/svg%3E\")}"
+    "[data-testid=stMain] #dug-rodape b:not(#a):not(#b){color:#E3A72F!important;font-weight:700}</style>"
+)
+
+
+def dsa_rodape():
+    st.html(
+        _CSS_RODAPE + '<div id="dug-rodape">'
+        '<span>Desenvolvido por <b>GBMTECH</b></span>'
+        f'<a href="{_INSTA}" target="_blank" rel="noopener"><i class="insta"></i>@gbmtech_</a>'
+        f'<a href="{_ZAP}" target="_blank" rel="noopener"><i class="zap"></i>(61) 98383-3004</a>'
+        "</div>"
+    )

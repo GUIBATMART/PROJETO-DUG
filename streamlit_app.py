@@ -23,7 +23,7 @@ for _nome in _MODULOS:
             _mudou = True
         _datas[_nome] = _data
 
-from tema import dsa_tema  # noqa: E402
+from tema import dsa_tema, dsa_rodape  # noqa: E402
 
 st.set_page_config(page_title="Dug Business", page_icon="imagens/icone.png", layout="wide")
 # Logo no cabecalho (no modo claro o tema.py troca pela versao de texto escuro)
@@ -36,3 +36,4 @@ paginas = st.navigation([
 # Tema claro/escuro do site todo (abre no escuro; o botao do simulador troca tudo)
 dsa_tema()
 paginas.run()
+dsa_rodape()
