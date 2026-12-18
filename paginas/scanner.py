@@ -8,7 +8,11 @@ import streamlit as st
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from comum import (FONTES, ORIGEM_YAHOO, dsa_analisa, dsa_dados_exemplo,  # noqa: E402
                    dsa_extrai_dados_ouro, dsa_le_csv_mt5, dsa_para_m15)
-from grafico_simulador import dsa_grafico_simulador
+import importlib  # noqa: E402
+
+import grafico_simulador  # noqa: E402
+
+importlib.reload(grafico_simulador)   # o Streamlit Cloud as vezes guarda a versao antiga na memoria
 
 st.sidebar.title("Instruções")
 st.sidebar.markdown("""
@@ -84,8 +88,19 @@ c3.metric("Topo válido mais próximo", f"{min(acima, key=lambda n: n['preco'])[
 c4.metric("Fundo válido mais próximo", f"{max(abaixo, key=lambda n: n['preco'])['preco']:.2f}" if abaixo else "—",
           f"{max(n['preco'] for n in abaixo) - preco:+.2f}" if abaixo else None)
 
-st.caption("Arraste para mover, roda do mouse ou pinça para zoom. ▶ Replay avança vela a vela.")
-dsa_grafico_simulador(base if base is not None and len(base) > len(hist) else hist, origem_dados, so_bos)
+# Grafico do simulador: velas mais finas disponiveis (M1) para ter M1/M5/M15
+if fonte == FONTES[0]:
+    try:
+        base = grafico_simulador.dsa_ouro_m1()
+    except Exception:
+        base = None
+    if base is None or base.empty:
+        base = hist                      # sem M1 do Yahoo: mostra o M15
+elif fonte == FONTES[2]:
+    base = None   # o simulador gera os proprios dados de exemplo
+if fonte != FONTES[2] and (base is None or len(base) <= len(hist)):
+    base = hist
+grafico_simulador.dsa_grafico_simulador(base, origem_dados, so_bos)
 
 st.subheader("Níveis válidos")
 tabela = pd.DataFrame([{"Tipo": n["tipo"], "Preço": round(n["preco"], 2), "Formado": n["formado"],

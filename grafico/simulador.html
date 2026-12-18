@@ -57,7 +57,6 @@ h2{font-size:16px;font-weight:600;margin:0 0 8px}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 #msg{font-size:13px;color:var(--mute);padding:6px 20px}
 button:disabled{opacity:.4;cursor:not-allowed}
-.embed header,.embed #gen,.embed label.file{display:none}
 </style>
 </head>
 <body>
@@ -68,7 +67,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 
 <div class="bar">
   <div class="seg" role="group" aria-label="Timeframe do gráfico">
-    <button data-tf="60">M1</button><button data-tf="300" aria-pressed="true">M5</button><button data-tf="900">M15</button>
+    <button data-tf="60">M1</button><button data-tf="300" aria-pressed="true">M5</button><button data-tf="900">M15</button><button id="zout" title="Afastar (menos zoom)" aria-label="Afastar">−</button><button id="zin" title="Aproximar (mais zoom)" aria-label="Aproximar">+</button>
   </div>
   <button id="theme" aria-label="Alternar modo claro/escuro">Modo escuro</button>
   <button id="gen">Novos dados de exemplo</button>
@@ -463,18 +462,23 @@ $('slider').addEventListener('input',e=>{pause();const nv0=visibleCount(),atEnd=
 function jump(i){const s=D.setups[i];if(!s)return;sel=i;const R=series(),t=s.touchT||s.endT||s.bosTime;
  if(t>nowT()){} view.right=Math.min(visibleCount()+3,findIdx(R,t)+Math.floor((cv.clientWidth-64)/view.bw*.3));draw();panel()}
 for(const id of ['setups','alerts'])$(id).addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)jump(+li.dataset.i)});
+const ZMIN=1,ZMAX=60,zoom=f=>{view.bw=Math.max(ZMIN,Math.min(ZMAX,view.bw*f));draw()};
+$('zin').addEventListener('click',()=>zoom(1.3));$('zout').addEventListener('click',()=>zoom(1/1.3));
+// iPhone/iPad: impede que a pinça dê zoom na página em vez do gráfico
+for(const ev of ['gesturestart','gesturechange','gestureend'])$('wrap').addEventListener(ev,e=>e.preventDefault(),{passive:false});
+$('wrap').addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 const ptrs=new Map();let drag=null,pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,e.clientX);
  if(ptrs.size===1)drag={x:e.clientX,r:view.right};else{const xs=[...ptrs.values()];pinch={d:Math.abs(xs[0]-xs[1]),bw:view.bw};drag=null}});
 cv.addEventListener('pointermove',e=>{const rc=cv.getBoundingClientRect();view.mouse={x:e.clientX-rc.left,y:e.clientY-rc.top};
  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,e.clientX);
- if(pinch&&ptrs.size===2){const xs=[...ptrs.values()];view.bw=Math.max(2,Math.min(40,pinch.bw*Math.abs(xs[0]-xs[1])/Math.max(20,pinch.d)))}
+ if(pinch&&ptrs.size===2){const xs=[...ptrs.values()];view.bw=Math.max(ZMIN,Math.min(ZMAX,pinch.bw*Math.abs(xs[0]-xs[1])/Math.max(20,pinch.d)))}
  else if(drag)view.right=drag.r-(e.clientX-drag.x)/view.bw;
  ohlc();draw()});
 const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)drag=null};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('pointerleave',()=>{view.mouse=null;$('ohlc').textContent='';draw()});
-cv.addEventListener('wheel',e=>{e.preventDefault();view.bw=Math.max(2,Math.min(40,view.bw*(e.deltaY>0?.88:1.13)));draw()},{passive:false});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY>0?.88:1.13)},{passive:false});
 function ohlc(){const g=view.geo;if(!g||!view.mouse)return;const i=Math.round(view.right-(g.pr-view.mouse.x)/view.bw+.5);const b=g.R[i];
  $('ohlc').textContent=b&&i<=g.i1?ts(b.t)+'  A '+fmt(b.o)+'  M '+fmt(b.h)+'  m '+fmt(b.l)+'  F '+fmt(b.c):''}
 const ro=new ResizeObserver(()=>draw());ro.observe(cv);
@@ -493,8 +497,8 @@ themeLabel();
 
 buildParams();
 // Dentro do app Streamlit: usa as velas enviadas pelo app (window.DUG_DATA = [[t,o,h,l,c],...])
-if(Array.isArray(window.DUG_DATA)&&window.DUG_DATA.length>50){document.body.classList.add('embed');
- if(window.DUG_SO_BOS){P.validOnlyBos=true;buildParams()}
+if(window.DUG_SO_BOS){P.validOnlyBos=true;buildParams()}
+if(Array.isArray(window.DUG_DATA)&&window.DUG_DATA.length>50){
  load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'dados do app')}
 else load(synth(4127),'dados de exemplo');
 }
