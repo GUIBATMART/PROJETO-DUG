@@ -9,5 +9,5 @@ st.set_page_config(page_title="Scanner de Liquidez XAUUSD", page_icon=":chart_wi
 paginas = st.navigation([
     st.Page("paginas/scanner.py", title="Scanner de Liquidez", icon=":material/show_chart:", default=True),
     st.Page("paginas/agente.py", title="Agente de IA", icon=":material/smart_toy:"),
-], position="top")
+], position="sidebar")
 paginas.run()

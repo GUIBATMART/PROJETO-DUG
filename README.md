@@ -15,15 +15,15 @@ agentes de IA (Groq) para analisar a liquidez e as notícias do ouro. **Não env
 
 Só usa velas fechadas: o que é marcado não muda depois (sem repintura).
 
-## Abas
+## Abas (na barra lateral)
 
 **Scanner de Liquidez**
-- Gráfico M15 com os níveis válidos ativos e capturados.
-- Preço atual, tendência e o topo e o fundo válidos mais próximos.
-- Tabela de todos os níveis.
+- O simulador do scanner, igual ao site publicado: gráfico M1/M5/M15 (arrastar, pinça/roda para zoom),
+  níveis, CHoCH/BOS, POI, X amarelo no retorno, replay, setups, alertas e parâmetros.
+- Dados de exemplo ou CSV de barras do MT5 importado no próprio simulador.
 
 **Agente de IA** (página própria)
-- Chat com o Analista de Liquidez sobre os níveis da aba Scanner (mesma fonte de dados).
+- Chat com o Analista de Liquidez sobre os topos e fundos válidos M15 (fonte escolhida na barra lateral).
 - **Analisar com IA:** um time de agentes (notícias do ouro + analista de liquidez) explica o cenário.
 
 Fontes de dados: Yahoo Finance (ouro futuro **GC=F**, 15m), **CSV de barras do MT5** ou dados de exemplo.
@@ -52,7 +52,9 @@ streamlit run streamlit_app.py
 | Arquivo | O que é |
 |---|---|
 | `streamlit_app.py` | entrada do app: monta as abas |
-| `paginas/scanner.py` | aba Scanner de Liquidez (gráfico, níveis e tabela) |
+| `paginas/scanner.py` | aba Scanner de Liquidez (o simulador) |
+| `grafico/simulador.html` | o simulador (cópia do site publicado) |
+| `grafico_simulador.py` | coloca o simulador direto na página, sem iframe |
 | `paginas/agente.py` | aba Agente de IA (chat e análise) |
 | `comum.py` | dados, gráfico e contexto compartilhados |
 | `agentes.py` | agentes de IA (phidata + Groq) e a metodologia |
