@@ -7,7 +7,7 @@ import streamlit as st
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from comum import (FONTES, ORIGEM_YAHOO, dsa_analisa, dsa_dados_exemplo,  # noqa: E402
-                   dsa_extrai_dados_ouro, dsa_le_csv_mt5, dsa_para_m15, dsa_plot_liquidez)
+                   dsa_extrai_dados_ouro, dsa_grafico_simulador, dsa_le_csv_mt5, dsa_para_m15)
 
 st.sidebar.title("Instruções")
 st.sidebar.markdown("""
@@ -35,6 +35,7 @@ fonte = st.radio("Fonte dos dados", FONTES, horizontal=True,
 st.session_state["dsa_fonte"] = fonte
 
 hist, origem_dados = pd.DataFrame(), ""
+base = None   # velas mais finas para o grafico (M1 do CSV); se None, usa as M15
 if fonte == FONTES[0]:
     with st.spinner("Buscando os dados em tempo real. Aguarde..."):
         try:
@@ -48,10 +49,12 @@ if fonte == FONTES[0]:
 elif fonte == FONTES[1]:
     arquivo = st.file_uploader("Arquivo de barras exportado do MT5", type=["csv", "txt"])
     if arquivo is not None:
-        hist = dsa_para_m15(dsa_le_csv_mt5(arquivo.getvalue().decode("utf-8", errors="ignore")))
+        base = dsa_le_csv_mt5(arquivo.getvalue().decode("utf-8", errors="ignore"))
+        hist = dsa_para_m15(base)
         origem_dados = f"CSV do MT5 ({arquivo.name})"
     elif st.session_state.get("dsa_dados", {}).get("origem", "").startswith("CSV"):
         hist = st.session_state["dsa_dados"]["hist"]          # CSV enviado antes de trocar de aba
+        base = st.session_state["dsa_dados"].get("base")
         origem_dados = st.session_state["dsa_dados"]["origem"]
 else:
     hist = dsa_dados_exemplo()
@@ -64,7 +67,7 @@ if hist.empty or len(hist) < 50:
     st.stop()
 
 # Guarda para a aba do agente usar os mesmos dados
-st.session_state["dsa_dados"] = {"hist": hist, "origem": origem_dados, "so_bos": so_bos}
+st.session_state["dsa_dados"] = {"hist": hist, "origem": origem_dados, "so_bos": so_bos, "base": base}
 
 niveis, tendencia = dsa_analisa(hist, so_bos)
 ativos = [n for n in niveis if n["estado"] == "ativo"]
@@ -80,7 +83,8 @@ c3.metric("Topo válido mais próximo", f"{min(acima, key=lambda n: n['preco'])[
 c4.metric("Fundo válido mais próximo", f"{max(abaixo, key=lambda n: n['preco'])['preco']:.2f}" if abaixo else "—",
           f"{max(n['preco'] for n in abaixo) - preco:+.2f}" if abaixo else None)
 
-dsa_plot_liquidez(hist, niveis, f"XAUUSD M15 — topos e fundos válidos ({origem_dados})")
+st.caption("Arraste para mover, roda do mouse ou pinça para zoom. ▶ Replay avança vela a vela.")
+dsa_grafico_simulador(base if base is not None and len(base) > len(hist) else hist, origem_dados, so_bos)
 
 st.subheader("Níveis válidos")
 tabela = pd.DataFrame([{"Tipo": n["tipo"], "Preço": round(n["preco"], 2), "Formado": n["formado"],

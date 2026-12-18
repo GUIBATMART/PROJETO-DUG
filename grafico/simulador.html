@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador do Scanner de Liquidez e POI</title>
+<meta name="claude:search" content="Simulador em navegador do Scanner de Liquidez e POI para XAUUSD: gráfico de velas com EQH/EQL, capturas de liquidez, CHoCH, BOS, POIs e o X amarelo no retorno ao POI. O usuário gera dados de exemplo ou importa velas M1 exportadas do MT5, ajusta parâmetros e faz o replay vela a vela vendo os alertas. Parece um terminal de gráfico com painel lateral de setups e alertas.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--mute:light-dark(#6b6b66,#9a9a93);
+--plane:light-dark(#d8d8d4,#2a2a28);--line:light-dark(#c4c4bf,#3a3a37);--yel:#ffe600;
+--hi:light-dark(#c1121f,#ff5a5f);--lo:light-dark(#0b4f8a,#5aa9ff);--sw:light-dark(#b0129a,#e65ad2);
+--sell:light-dark(rgba(193,18,31,.16),rgba(255,90,95,.18));--buy:light-dark(rgba(11,79,138,.16),rgba(90,169,255,.18));
+--end:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;padding:16px 20px 8px}
+h1{font-size:clamp(22px,3vw,32px);line-height:1.05;font-weight:500;margin:0}
+header p{margin:0;color:var(--mute);font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px;background:var(--plane)}
+button,select,input,label.file{font:inherit;font-size:15px;color:var(--ink)}
+button,label.file{min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;display:inline-flex;align-items:center}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible,label.file:focus-within{outline:2px solid var(--lo);outline-offset:2px}
+.seg{display:inline-flex}.seg button{border-radius:0}.seg button:first-child{border-radius:6px 0 0 6px}.seg button:last-child{border-radius:0 6px 6px 0}
+label.file input{position:absolute;width:1px;height:1px;opacity:0}
+.grow{flex:1 1 220px;display:flex;align-items:center;gap:8px}
+input[type=range]{flex:1;accent-color:var(--ink);height:40px}
+select{min-height:40px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 8px}
+#now{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#wrap{position:relative;height:min(68vh,640px);min-height:380px;border-bottom:1px solid var(--line);touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#ohlc{position:absolute;left:12px;top:8px;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute);pointer-events:none}
+#toast{position:absolute;right:76px;top:10px;background:var(--yel);color:#111;padding:8px 12px;border-radius:6px;font-size:14px;font-weight:600;max-width:60%;display:none}
+aside{border-left:1px solid var(--line);display:flex;flex-direction:column}
+@media(max-width:900px){aside{border-left:0}}
+aside section{padding:14px 16px;border-bottom:1px solid var(--line)}
+h2{font-size:16px;font-weight:600;margin:0 0 8px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center}
+.stats b{display:block;font-size:24px;font-weight:500;line-height:1.1}.stats span{font-size:13px;color:var(--mute)}
+.list{max-height:260px;overflow:auto;margin:0;padding:0;list-style:none;font-size:14px}
+.list li{padding:6px 4px;border-bottom:1px solid var(--line);cursor:pointer;display:grid;grid-template-columns:auto 1fr auto;gap:8px;font-variant-numeric:tabular-nums}
+.list li:hover,.list li.sel{background:var(--plane)}
+.list .d{color:var(--mute)}
+.tag{font-size:13px;padding:0 6px;border-radius:4px;background:var(--plane)}
+.tag.x{background:var(--yel);color:#111}
+.sell{color:var(--hi)}.buy{color:var(--lo)}
+#alerts li{grid-template-columns:auto 1fr}
+.params{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px 10px;align-items:center;font-size:14px}
+.params input,.params select{width:100%;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px}
+.params input[type=checkbox]{width:20px;height:20px;min-height:0;justify-self:end}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#msg{font-size:13px;color:var(--mute);padding:6px 20px}
+button:disabled{opacity:.4;cursor:not-allowed}
+.embed header,.embed #gen,.embed label.file{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Scanner de Liquidez e POI — simulador</h1>
+  <p>Liquidez M15 → captura → CHoCH + BOS M5 → POI → retorno M1 (X amarelo)</p>
+</header>
+
+<div class="bar">
+  <div class="seg" role="group" aria-label="Timeframe do gráfico">
+    <button data-tf="60">M1</button><button data-tf="300" aria-pressed="true">M5</button><button data-tf="900">M15</button>
+  </div>
+  <button id="theme" aria-label="Alternar modo claro/escuro">Modo escuro</button>
+  <button id="gen">Novos dados de exemplo</button>
+  <label class="file">Importar CSV do MT5<input type="file" id="file" accept=".csv,.txt"></label>
+  <div class="grow">
+    <button id="play" aria-label="Replay">▶ Replay</button>
+    <select id="speed" aria-label="Velocidade"><option value="1">1×</option><option value="5" selected>5×</option><option value="20">20×</option><option value="60">60×</option></select>
+    <input type="range" id="slider" min="0" max="1" value="1" aria-label="Posição do replay">
+    <span id="now"></span>
+  </div>
+</div>
+<div id="msg"></div>
+
+<main>
+  <div>
+    <div id="wrap"><canvas id="cv"></canvas><div id="ohlc"></div><div id="toast"></div></div>
+    <p class="note" style="padding:0 20px 16px">Arraste para mover, roda do mouse ou pinça para zoom. Clique num setup da lista para ir até ele. O gráfico só mostra o que já era conhecido no momento do replay, igual ao indicador ao vivo.</p>
+  </div>
+  <aside>
+    <section>
+      <h2>Setups até agora</h2>
+      <div class="stats" id="stats"></div>
+      <p class="note" id="res"></p>
+    </section>
+    <section>
+      <h2>Setups</h2>
+      <ul class="list" id="setups"></ul>
+    </section>
+    <section>
+      <h2>Alertas</h2>
+      <ul class="list" id="alerts"></ul>
+    </section>
+    <section>
+      <h2>Parâmetros</h2>
+      <div class="params" id="params"></div>
+      <p class="note">Mesmos padrões do indicador v0.3. Mudou, recalcula na hora.</p>
+    </section>
+  </aside>
+</main>
+
+<script>
+{
+// ===================== parâmetros (iguais aos inputs do .mq5) =====================
+const P={swingMode:'q',swingL:3,swingR:3,majorL:20,majorR:8,tolMode:'atr',tolAtr:0.10,tolPts:80,point:0.01,atrP:14,
+ minGap:3,maxGap:150,minTouch:2,maxAge:600,sweepBuf:0,
+ validOn:true,validOnlyBos:false,onlyValid:false,showValid:true,alertValid:true,alertValidSweep:true,
+ requireChoch:true,poiSrc:'bos',obMode:'last',obLook:3,capToChoch:36,chochToBos:48,expiry:360,exprAtr:0.25,premium:true,
+ showHistory:true,alertArmed:false,alertSweep:false};
+const FIELDS=[
+ ['validOn','Marcar topo/fundo válido (N)','chk'],
+ ['validOnlyBos','Válido só a favor da tendência','chk'],
+ ['onlyValid','Setups só após captura de válido','chk'],
+ ['tolAtr','Tolerância EQH/EQL (× ATR)','num',0.01],
+ ['swingMode','Swings','sel',[['q','qualidade (p489)'],['f','fractal 3/3']]],
+ ['majorL','Topo forte: velas à esquerda','num',1],
+ ['majorR','Topo forte: velas à direita','num',1],
+ ['maxAge','Nível expira após (velas M15)','num',10],
+ ['requireChoch','Exigir CHoCH após captura','chk'],
+ ['capToChoch','Captura → CHoCH (velas M5)','num',1],
+ ['chochToBos','CHoCH → BOS (velas M5)','num',1],
+ ['poiSrc','POI a partir do','sel',[['bos','BOS'],['choch','CHoCH']]],
+ ['obMode','Bloco','sel',[['last','última vela'],['group','grupo de velas']]],
+ ['premium','Exigir premium/discount','chk'],
+ ['expiry','POI expira (min)','num',10],
+ ['exprAtr','Captura expressiva (× ATR)','num',0.05],
+ ['showHistory','Mostrar níveis encerrados','chk'],
+ ['alertValid','Alertar válido formado','chk'],
+ ['alertValidSweep','Alertar captura de válido','chk'],
+ ['alertArmed','Alertar POI armado','chk'],
+ ['alertSweep','Alertar outras capturas','chk']];
+
+// ===================== utilidades =====================
+function atrOf(r,p){const n=r.length,a=new Float64Array(n);let s=0;const tr=new Float64Array(n);
+ for(let i=0;i<n;i++){const hl=r[i].h-r[i].l;tr[i]=i?Math.max(hl,Math.abs(r[i].h-r[i-1].c),Math.abs(r[i].l-r[i-1].c)):hl;
+  s+=tr[i];if(i>=p)s-=tr[i-p];a[i]=s/Math.min(i+1,p)}return a}
+function isPivot(v,n,i,L,R){if(i-L<0||i+R>n-1)return false;for(let k=1;k<=L;k++)if(v[i-k]>=v[i])return false;
+ for(let k=1;k<=R;k++)if(v[i+k]>v[i])return false;return true}
+function findIdx(r,t){let lo=0,hi=r.length;while(lo<hi){const m=(lo+hi)>>1;if(r[m].t<t)lo=m+1;else hi=m}return lo}
+function grade(s){return s>=5?'A+':s>=3?'A':'B'}
+
+// ===================== Structure.mqh =====================
+function structure(r){
+ const n=r.length,S={swings:[],breaks:[],trend:new Int8Array(n),confH:new Int32Array(n).fill(-1),confL:new Int32Array(n).fill(-1)};
+ if(n<3)return S;
+ let zz=1,hi=0,lo=0,trend=0,sh=-1,sl=-1,ph=-1,pl=-1;
+ const brk=(t,dir,choch,tier,lv,org)=>S.breaks.push({idx:t,time:r[t].t,dir,choch,tier,levelIdx:lv,level:dir>0?r[lv].h:r[lv].l,originIdx:org});
+ for(let t=1;t<n;t++){
+  if(zz===1){
+   if(r[t].h>=r[hi].h)hi=t;
+   else if(r[t].l<r[hi].l){S.confH[t]=hi;S.swings.push({idx:hi,conf:t,isHigh:true});
+    if(trend===1){if(sh<0||r[hi].h>r[sh].h)sh=hi}else if(trend===0)sh=hi;
+    lo=hi+1;for(let k=hi+1;k<=t;k++)if(r[k].l<r[lo].l)lo=k;zz=-1}
+  }else{
+   if(r[t].l<=r[lo].l)lo=t;
+   else if(r[t].h>r[lo].h){S.confL[t]=lo;S.swings.push({idx:lo,conf:t,isHigh:false});
+    if(trend===-1){if(sl<0||r[lo].l<r[sl].l)sl=lo}else if(trend===0)sl=lo;
+    hi=lo+1;for(let k=lo+1;k<=t;k++)if(r[k].h>r[hi].h)hi=k;zz=1}
+  }
+  let broke=false;const up=trend===-1?ph:sh;
+  if(up>=0&&up<t&&r[t].c>Math.max(r[up].o,r[up].c)){
+   const tier=r[t].c>r[up].h?1:2;let m=up;for(let k=up;k<=t;k++)if(r[k].l<r[m].l)m=k;
+   brk(t,1,trend===-1,tier,up,m);trend=1;pl=m;sh=sl=ph=-1;broke=true}
+  if(!broke){const dn=trend===1?pl:sl;
+   if(dn>=0&&dn<t&&r[t].c<Math.min(r[dn].o,r[dn].c)){
+    const tier=r[t].c<r[dn].l?1:2;let m=dn;for(let k=dn;k<=t;k++)if(r[k].h>r[m].h)m=k;
+    brk(t,-1,trend===1,tier,dn,m);trend=-1;ph=m;sl=sh=pl=-1}}
+  S.trend[t]=trend}
+ return S}
+
+// ===================== Liquidity.mqh =====================
+function liquidity(r,S){const confH=S.confH,confL=S.confL;
+ const n=r.length,L={levels:[],events:[]};if(n<10)return L;
+ const atr=atrOf(r,P.atrP);
+ const tolOf=a=>Math.max(P.tolMode==='pts'?P.tolPts*P.point:a*P.tolAtr,P.point);
+ function side(isHigh,h,c,conf){
+  const sgn=isHigh?1:-1,buf=P.sweepBuf*P.point,first=L.levels.length,levelOf=new Int32Array(n).fill(-1),active=[];
+  const push=(t,type,k,p)=>{const v=L.levels[k];L.events.push({time:r[t].t,type,k,isHigh,price:sgn*p,level:sgn*v.ext,touches:v.touches,major:v.major,valid:false})};
+  for(let t=0;t<n;t++){
+   for(let a=active.length-1;a>=0;a--){const k=active[a],v=L.levels[k],pool=v.touches>=P.minTouch||v.major;let rm=false;
+    if(t-v.lastIdx>P.maxAge){v.state='expired';v.endIdx=t;rm=true}
+    else{const thr=pool?v.ext+buf:v.ext+v.tol;
+     if(h[t]>thr){if(pool){const broken=c[t]>v.ext;v.state=broken?'broken':'swept';v.sweep=h[t];push(t,v.state,k,h[t])}else v.state='invalid';v.endIdx=t;rm=true}
+     else if(h[t]>v.peak)v.peak=h[t]}
+    if(rm){active[a]=active[active.length-1];active.pop()}}
+   let s=-1;
+   if(P.swingMode==='f'){const sf=t-P.swingR;if(sf>=P.swingL&&isPivot(h,n,sf,P.swingL,P.swingR))s=sf}else s=conf[t];
+   if(s>=0){const price=h[s],tol=tolOf(atr[s]);let best=-1,bd=Infinity;
+    for(const k of active){const v=L.levels[k],gap=s-v.lastIdx;if(gap<P.minGap||gap>P.maxGap)continue;
+     const ext=Math.max(v.ext,price,v.peak),inn=Math.min(v.inner,price);if(ext-inn>v.tol)continue;
+     const d=Math.abs(price-v.ext);if(d<bd){bd=d;best=k}}
+    if(best>=0){const v=L.levels[best];v.ext=Math.max(v.ext,price,v.peak);v.inner=Math.min(v.inner,price);v.peak=v.ext;v.touches++;v.lastIdx=s;levelOf[s]=best;
+     if(v.touches===P.minTouch){if(v.formedIdx<0)v.formedIdx=t;push(t,'pool',best,v.ext)}}
+    else{const k=L.levels.length;L.levels.push({isHigh,ext:price,inner:price,peak:price,tol,touches:1,major:false,firstIdx:s,lastIdx:s,formedIdx:-1,endIdx:-1,state:'active',sweep:0});
+     active.push(k);levelOf[s]=k}}
+   const sm=t-P.majorR;
+   if(sm>=P.majorL&&isPivot(h,n,sm,P.majorL,P.majorR)){const k=levelOf[sm];
+    if(k>=0&&L.levels[k].state==='active'&&!L.levels[k].major){const v=L.levels[k];v.major=true;if(v.formedIdx<0)v.formedIdx=t;push(t,'major',k,v.ext)}}
+  }
+  for(let k=first;k<L.levels.length;k++){const v=L.levels[k];
+   if(!isHigh){v.ext=-v.ext;v.inner=-v.inner;v.peak=-v.peak;v.sweep=-v.sweep}
+   v.firstTime=r[v.firstIdx].t;v.formedTime=v.formedIdx>=0?r[v.formedIdx].t:0;v.endTime=v.endIdx>=0?r[v.endIdx].t:0}
+ }
+ side(true,r.map(b=>b.h),r.map(b=>b.c),confH);
+ side(false,r.map(b=>-b.l),r.map(b=>-b.c),confL);
+ // topo/fundo válido: extremo da retração antes de cada quebra de estrutura ("N")
+ if(P.validOn){const seen=new Set();
+  for(const b of S.breaks){if(P.validOnlyBos&&b.choch)continue;const t=b.idx,o=b.originIdx;
+   if(o<=b.levelIdx||o>=t||t>=n)continue;const isHigh=b.dir<0,key=(isHigh?'h':'l')+o;if(seen.has(key))continue;seen.add(key);
+   const price=isHigh?r[o].h:r[o].l,k=L.levels.length,
+    v={isHigh,ext:price,inner:price,peak:price,tol:0,touches:1,major:false,valid:true,validChoch:b.choch,firstIdx:o,lastIdx:o,formedIdx:t,endIdx:-1,state:'active',sweep:0,firstTime:r[o].t,formedTime:r[t].t,endTime:0};
+   L.levels.push(v);L.events.push({time:r[t].t,type:'valid',k,isHigh,price,level:price,touches:1,major:false,valid:true});
+   for(let j=t+1;j<n;j++){const hit=isHigh?r[j].h>price+P.sweepBuf*P.point:r[j].l<price-P.sweepBuf*P.point;if(!hit)continue;
+    const broken=isHigh?r[j].c>price:r[j].c<price;v.state=broken?'broken':'swept';v.sweep=isHigh?r[j].h:r[j].l;v.endIdx=j;v.endTime=r[j].t;
+    L.events.push({time:r[j].t,type:v.state,k,isHigh,price:v.sweep,level:price,touches:1,major:false,valid:true});break}}}
+ L.events.sort((a,b)=>a.time-b.time||(b.valid-a.valid));
+ return L}
+
+// ===================== Setups.mqh =====================
+function setups(rc,secC,liq,sc,rs,secS,ss,re,secE){
+ const out=[],nc=rc.length,ns=rs.length,ne=re.length;if(nc<20||ns<20)return out;
+ const atrC=atrOf(rc,14),used=new Uint8Array(ss.breaks.length),B=ss.breaks;
+ for(const e of liq.events){
+  if(e.type!=='swept'&&e.type!=='broken')continue;
+  if(P.onlyValid&&!e.valid)continue;
+  const dir=e.isHigh?-1:1,tc=e.time;if(tc<rs[0].t)continue;
+  const i5=findIdx(rs,tc);if(i5>=ns)continue;
+  let bi=-1;for(let b=0;b<B.length;b++){if(B[b].idx<i5)continue;if(B[b].idx-i5>P.capToChoch)break;if(B[b].dir===dir){bi=b;break}}
+  if(bi<0||(P.requireChoch&&!B[bi].choch)||used[bi])continue;
+  const c5=B[bi].idx;let ext=dir<0?-Infinity:Infinity;
+  for(let k=i5;k<=c5;k++)ext=dir<0?Math.max(ext,rs[k].h):Math.min(ext,rs[k].l);
+  let bb=-1,bad=false;
+  for(let b=bi+1;b<B.length;b++){if(B[b].idx-c5>P.chochToBos)break;if(B[b].dir!==dir){bad=true;break}bb=b;break}
+  if(bad||bb<0)continue;
+  const b5=B[bb].idx;
+  for(let k=c5+1;k<=b5&&!bad;k++)if((dir<0&&rs[k].h>ext)||(dir>0&&rs[k].l<ext))bad=true;
+  if(bad)continue;used[bi]=1;
+  const origin=P.poiSrc==='bos'?B[bb].originIdx:B[bi].originIdx,legEnd=P.poiSrc==='bos'?b5:c5;
+  const opp=k=>dir<0?rs[k].c>rs[k].o:rs[k].c<rs[k].o;
+  let obLast=-1;for(let k=origin;k>=Math.max(0,origin-P.obLook);k--)if(opp(k)){obLast=k;break}
+  if(obLast<0)obLast=origin;let obFirst=obLast;
+  if(P.obMode==='group')while(obFirst-1>=0&&obLast-obFirst<5&&opp(obFirst-1))obFirst--;
+  let zHi=-Infinity,zLo=Infinity;for(let k=obFirst;k<=obLast;k++){zHi=Math.max(zHi,rs[k].h);zLo=Math.min(zLo,rs[k].l)}
+  if(dir<0)zHi=Math.max(zHi,rs[origin].h);else zLo=Math.min(zLo,rs[origin].l);
+  const proximal=dir<0?zLo:zHi,distal=dir<0?zHi:zLo;
+  let far=dir<0?Infinity:-Infinity;for(let k=origin;k<=legEnd;k++)far=dir<0?Math.min(far,rs[k].l):Math.max(far,rs[k].h);
+  const start=dir<0?rs[origin].h:rs[origin].l,mid=(start+far)/2,zMid=(proximal+distal)/2;
+  if(P.premium&&!(dir<0?zMid>=mid:zMid<=mid))continue;
+  let fvg=false;for(let k=origin+1;k<legEnd&&k+1<ns;k++)if((dir<0&&rs[k+1].h<rs[k-1].l)||(dir>0&&rs[k+1].l>rs[k-1].h)){fvg=true;break}
+  let ic=findIdx(rc,tc);if(ic>=nc)ic=nc-1;
+  const trendCtx=ic>0?sc.trend[ic-1]:0,expressive=Math.abs(e.price-e.level)>=P.exprAtr*atrC[ic];
+  let score=0;if(trendCtx===dir)score++;else if(trendCtx===-dir)score--;
+  if(expressive)score++;if(e.touches>=3)score++;if(e.valid)score++;if(B[bi].tier===1)score++;if(B[bb].tier===1)score++;if(fvg)score++;
+  let armed=rs[b5].t+secS;if(armed<tc+secC)armed=tc+secC;
+  let invT=0;for(let b=bb+1;b<B.length;b++)if(B[b].dir!==dir){invT=B[b].time+secS;break}
+  const expT=armed+P.expiry*60;let st='armed',endT=0,touchT=0,j0=-1;
+  for(let j=findIdx(re,armed);j<ne;j++){const tj=re[j].t;
+   if(invT>0&&tj>=invT){st='invalid';endT=invT;break}
+   if(tj>=expT){st='expired';endT=expT;break}
+   if(dir<0?re[j].h>=proximal:re[j].l<=proximal){st='touched';touchT=tj;endT=tj+secE;j0=j;break}}
+  // teste rápido (não faz parte do indicador): entrada na borda, stop no extremo da captura, alvo 2R
+  let res=null;
+  if(j0>=0){const risk=Math.abs(ext-proximal),tgt=proximal+dir*2*risk;
+   for(let j=j0;j<ne;j++){const hitS=dir<0?re[j].h>=ext:re[j].l<=ext,hitT=j>j0&&(dir<0?re[j].l<=tgt:re[j].h>=tgt);
+    if(hitS){res={win:false,t:re[j].t+secE};break}if(hitT){res={win:true,t:re[j].t+secE};break}}}
+  out.push({dir,captureTime:tc,liqLevel:e.level,liqTouches:e.touches,liqMajor:e.major,liqValid:e.valid,ext,expressive,trendCtx,
+   chochTier:B[bi].tier,chochLevel:B[bi].level,chochLevelTime:rs[B[bi].levelIdx].t,chochTime:B[bi].time,
+   bosTier:B[bb].tier,bosLevel:B[bb].level,bosLevelTime:rs[B[bb].levelIdx].t,bosTime:B[bb].time,
+   obTime:rs[obFirst].t,proximal,distal,fvg,armed,state:st,endT,touchT,score,res})}
+ return out}
+
+// ===================== dados =====================
+function agg(base,sec){const o=[];let cur=null;
+ for(const b of base){const t=Math.floor(b.t/sec)*sec;
+  if(!cur||cur.t!==t){cur={t,o:b.o,h:b.h,l:b.l,c:b.c};o.push(cur)}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c}}
+ return o}
+function rng(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function synth(seed){
+ const R=rng(seed),g=()=>{let u=0;for(let i=0;i<6;i++)u+=R();return u-3},bars=[];
+ let t=Date.UTC(2026,10,30)/1000,p=2640+R()*40,vol=1,drift=0,left=0,anchor=p;
+ while(bars.length<12*1440){
+  const d=new Date(t*1000),wd=d.getUTCDay(),hr=d.getUTCHours();
+  if(wd===6||wd===0){t+=60;continue}
+  if(left--<=0){left=120+R()*500|0;drift=(R()-.5)*.09;anchor=p}
+  const sess=hr>=12&&hr<17?1.7:hr>=7&&hr<12?1.3:hr>=22||hr<1?.5:.8;
+  vol=Math.max(.5,Math.min(2.5,vol*.98+.02+(R()-.5)*.08));
+  const s=.28*sess*vol,o=p;let h=o,l=o,c=o;
+  for(let i=0;i<5;i++){c+=g()*s*.55+drift/5-(c-anchor)*.0004;h=Math.max(h,c);l=Math.min(l,c)}
+  const rd=x=>Math.round(x*100)/100;bars.push({t,o:rd(o),h:rd(h),l:rd(l),c:rd(c)});p=c;t+=60}
+ return bars}
+function parseCSV(text){
+ const rows=[],re=/(\d{4})[.\-\/](\d{2})[.\-\/](\d{2})[\sT,;]+(\d{1,2}):(\d{2})(?::(\d{2}))?/;
+ for(const line of text.split(/\r?\n/)){const m=line.match(re);if(!m)continue;
+  const nums=line.slice(m.index+m[0].length).split(/[\t;, ]+/).filter(x=>x!==''&&!isNaN(+x)).map(Number);
+  if(nums.length<4)continue;
+  const t=Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/1000;
+  const [o,h,l,c]=nums;if(!(h>=l))continue;rows.push({t,o,h,l,c})}
+ rows.sort((a,b)=>a.t-b.t);return rows}
+
+// ===================== estado =====================
+let D=null,view={tf:300,right:0,bw:8},nowIdx=0,sel=-1,playing=false,lastNow=0;
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');
+const SEC={60:'M1',300:'M5',900:'M15'};
+
+function load(base,label){
+ const d=Math.max(60,base.length>2?[...Array(Math.min(50,base.length-1)).keys()].map(i=>base[i+1].t-base[i].t).sort((a,b)=>a-b)[0]:60);
+ const secE=d<=60?60:d<=300?300:900,re=agg(base,secE),rs=agg(base,Math.max(300,secE)),rc=agg(base,900);
+ D={re,rs,rc,secE,secS:Math.max(300,secE),secC:900,label};
+ // timeframes menores que os dados recebidos ficam desligados
+ document.querySelectorAll('[data-tf]').forEach(b=>{b.disabled=+b.dataset.tf<secE});
+ if(view.tf<secE){view.tf=secE;document.querySelectorAll('[data-tf]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.tf===secE))}
+ $('msg').textContent=label+(secE>60?' — o arquivo não é M1: o retorno ao POI usa '+SEC[secE]+'.':'');
+ nowIdx=re.length-1;$('slider').max=re.length-1;$('slider').value=nowIdx;
+ compute();view.right=series().length-1;sel=-1;draw();panel()}
+function compute(){
+ const t0=performance.now();
+ D.sc=structure(D.rc);D.liq=liquidity(D.rc,D.sc);D.ss=structure(D.rs);
+ D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
+ D.alerts=[];
+ for(const s of D.setups){const side=s.dir<0?'VENDA':'COMPRA',z=fmt(Math.min(s.proximal,s.distal))+'–'+fmt(Math.max(s.proximal,s.distal));
+  D.alerts.push({k:s.armed,s,type:'armed',txt:side+' | POI armado (CHoCH+BOS) '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
+  if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
+ for(const e of D.liq.events){const lv=(e.isHigh?'topo':'fundo');
+  if(e.type==='valid')D.alerts.push({k:e.time+D.secC,type:'valid',txt:(e.isHigh?'Topo':'Fundo')+' de liquidez M15 VÁLIDO formado em '+fmt(e.level)});
+  else if(e.type==='swept'||e.type==='broken')D.alerts.push({k:e.time+D.secC,type:e.valid?'vsweep':'sweep',
+   txt:(e.valid?'CAPTURA do '+lv+' válido ':'Captura de '+(e.isHigh?'topos ':'fundos '))+fmt(e.level)+(e.type==='broken'?' (fechou além)':' (pavio)')})}
+ D.alerts.sort((a,b)=>a.k-b.k);D.ms=performance.now()-t0}
+const fmt=x=>x.toFixed(2);
+const nowT=()=>D.re[nowIdx].t+D.secE;
+function series(){return view.tf===60?D.re:view.tf===300?D.rs:D.rc}
+const tfSec=()=>view.tf===60?D.secE:view.tf;
+function visibleCount(){const R=series(),s=tfSec(),T=nowT();let i=findIdx(R,T-s+1);return i}
+
+// ===================== desenho =====================
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+function css(v){probe.style.color='var('+v+')';return getComputedStyle(probe).color}
+function draw(){
+ if(!D)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;
+ if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+ const BG=css('--bg'),C={ink:css('--ink'),mute:css('--mute'),line:css('--line'),hi:css('--hi'),lo:css('--lo'),sw:css('--sw'),sell:css('--sell'),buy:css('--buy'),end:css('--end')};
+ const R=series(),sec=tfSec(),T=nowT(),nVis=visibleCount(),pr=W-64,pb=H-24,bw=view.bw;
+ view.right=Math.max(Math.min(view.right,nVis+4),5);
+ const cnt=Math.floor(pr/bw),i0=Math.max(0,Math.ceil(view.right-cnt)),i1=Math.min(nVis-1,Math.floor(view.right));
+ let mn=Infinity,mx=-Infinity;for(let i=i0;i<=i1;i++){mn=Math.min(mn,R[i].l);mx=Math.max(mx,R[i].h)}
+ if(!isFinite(mn)){mn=0;mx=1}const pad=(mx-mn)*.08||1;mn-=pad;mx+=pad;
+ const X=i=>pr-(view.right-i+.5)*bw,Y=p=>8+(mx-p)/(mx-mn)*(pb-8);
+ const TX=t=>{let i=findIdx(R,t);if(i<R.length&&R[i].t===t)return i;const p=i-1;if(p<0)return(t-R[0].t)/sec;return p+Math.min(1,(t-R[p].t)/sec)};
+ const XT=t=>pr-(view.right-TX(t)+.5)*bw;
+ view.geo={X,Y,mn,mx,pr,pb,i0,i1,R};
+ // grade
+ ctx.font='12px "Hanken Grotesk",sans-serif';ctx.fillStyle=C.mute;ctx.strokeStyle=C.line;ctx.lineWidth=1;
+ const step=niceStep((mx-mn)/6);
+ for(let p=Math.ceil(mn/step)*step;p<mx;p+=step){const y=Math.round(Y(p))+.5;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(pr,y);ctx.stroke();ctx.globalAlpha=1;ctx.fillText(p.toFixed(2),pr+6,y+4)}
+ let lastLab=-1e9;for(let i=i0;i<=i1;i++){const x=X(i);if(x-lastLab<110)continue;const d=new Date(R[i].t*1000);
+  if(d.getUTCMinutes()%(sec>=900?60:sec>=300?30:15))continue;lastLab=x;
+  ctx.fillText(String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0'),x-30,H-7)}
+ ctx.save();ctx.beginPath();ctx.rect(0,0,pr,pb);ctx.clip();
+ // níveis de liquidez
+ for(const v of D.liq.levels){
+  const pool=!v.valid&&v.touches>=P.minTouch;if(!(pool||v.major||(v.valid&&P.showValid))||!v.formedTime||v.formedTime+D.secC>T)continue;
+  const ended=v.endTime&&v.endTime+D.secC<=T;if(ended&&!P.showHistory)continue;
+  const x1=XT(v.firstTime),x2=ended?XT(v.endTime):pr;if(x2<0||x1>pr)continue;
+  const col=ended?C.mute:(v.isHigh?C.hi:C.lo);
+  if(pool&&!ended){ctx.fillStyle=v.isHigh?C.sell:C.buy;ctx.globalAlpha=.6;ctx.fillRect(x1,Math.min(Y(v.ext),Y(v.inner)),x2-x1,Math.max(1,Math.abs(Y(v.ext)-Y(v.inner))));ctx.globalAlpha=1}
+  ctx.strokeStyle=col;ctx.lineWidth=v.major||v.valid?2:1;ctx.setLineDash(ended?[3,3]:[]);ctx.beginPath();ctx.moveTo(x1,Y(v.ext)+.5);ctx.lineTo(x2,Y(v.ext)+.5);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=col;const lab=v.valid?(v.isHigh?'topo válido M15':'fundo válido M15'):(pool?(v.isHigh?'EQH ×':'EQL ×')+v.touches:'')+(v.major?(pool?' · ':'')+(v.isHigh?'topo forte':'fundo forte'):'');
+  ctx.fillText(lab,Math.max(x1,4)+2,Y(v.ext)+(v.isHigh?-4:13));
+  if((v.state==='swept'||v.state==='broken')&&ended){const x=XT(v.endTime),y=Y(v.sweep);ctx.fillStyle=C.sw;ctx.beginPath();
+   if(v.isHigh){ctx.moveTo(x,y-4);ctx.lineTo(x-5,y-12);ctx.lineTo(x+5,y-12)}else{ctx.moveTo(x,y+4);ctx.lineTo(x-5,y+12);ctx.lineTo(x+5,y+12)}ctx.fill()}}
+ // POIs
+ const xs=[];
+ D.setups.forEach((s,i)=>{
+  if(s.armed>T)return;const done=s.endT&&s.endT<=T,state=done?s.state:'armed';
+  const x1=XT(s.obTime),x2=done?XT(s.endT):pr,yA=Y(Math.max(s.proximal,s.distal)),yB=Y(Math.min(s.proximal,s.distal));
+  if(x2<-50||x1>pr+50)return;
+  ctx.fillStyle=state==='invalid'||state==='expired'?C.end:(s.dir<0?C.sell:C.buy);ctx.fillRect(x1,yA,Math.max(2,x2-x1),Math.max(2,yB-yA));
+  ctx.strokeStyle=s.dir<0?C.hi:C.lo;ctx.lineWidth=i===sel?2.5:1;ctx.strokeRect(x1+.5,yA+.5,Math.max(2,x2-x1),Math.max(2,yB-yA));
+  ctx.fillStyle=ctx.strokeStyle;ctx.font='600 12px "Hanken Grotesk",sans-serif';
+  ctx.fillText('POI '+(s.dir<0?'VENDA':'COMPRA')+' '+grade(s.score)+' ('+s.score+')'+(state==='invalid'?' · invalidado':state==='expired'?' · expirado':''),x1+3,s.dir<0?yA-4:yB+13);
+  ctx.font='12px "Hanken Grotesk",sans-serif';
+  brkLine(XT(s.chochLevelTime),XT(s.chochTime),Y(s.chochLevel),'CHoCH'+(s.chochTier===2?' (corpo)':''),C.ink,s.dir<0);
+  brkLine(XT(s.bosLevelTime),XT(s.bosTime),Y(s.bosLevel),'BOS'+(s.bosTier===2?' (corpo)':''),C.ink,s.dir<0);
+  if(state==='touched')xs.push([XT(s.touchT),Y(s.proximal)]);
+});
+ // velas
+ for(let i=i0;i<=i1;i++){const b=R[i],x=X(i),up=b.c>=b.o,w=Math.max(1,bw*.7);
+  ctx.strokeStyle=C.ink;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.round(x)+.5,Y(b.h));ctx.lineTo(Math.round(x)+.5,Y(b.l));ctx.stroke();
+  const yo=Y(b.o),yc=Y(b.c),top=Math.min(yo,yc),hgt=Math.max(1,Math.abs(yc-yo));
+  if(up){ctx.fillStyle=BG;ctx.fillRect(x-w/2,top,w,hgt);ctx.strokeRect(Math.round(x-w/2)+.5,Math.round(top)+.5,Math.round(w),Math.round(hgt))}
+  else{ctx.fillStyle=C.ink;ctx.fillRect(x-w/2,top,w,hgt)}}
+ // X amarelo por cima das velas
+ ctx.font='900 24px Arial Black,"Hanken Grotesk",sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+ for(const [x,y] of xs){ctx.lineWidth=5;ctx.strokeStyle='#111';ctx.strokeText('X',x,y);ctx.fillStyle='#ffe600';ctx.fillText('X',x,y)}
+ ctx.textAlign='start';ctx.textBaseline='alphabetic';ctx.font='12px "Hanken Grotesk",sans-serif';
+ // crosshair
+ if(view.mouse){const{x,y}=view.mouse;ctx.strokeStyle=C.mute;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x+.5,0);ctx.lineTo(x+.5,pb);ctx.moveTo(0,y+.5);ctx.lineTo(pr,y+.5);ctx.stroke();ctx.setLineDash([])}
+ ctx.restore();
+ if(view.mouse){const p=mx-(view.mouse.y-8)/(pb-8)*(mx-mn);ctx.fillStyle=C.ink;ctx.fillRect(pr,view.mouse.y-9,64,18);ctx.fillStyle=BG;ctx.fillText(p.toFixed(2),pr+6,view.mouse.y+4)}
+ ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(pr+.5,0);ctx.lineTo(pr+.5,pb);ctx.lineTo(0,pb+.5);ctx.stroke();
+ function brkLine(x1,x2,y,lab,col,above){ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(x1,y+.5);ctx.lineTo(x2,y+.5);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle=col;ctx.textAlign='center';ctx.fillText(lab,(x1+x2)/2,above?y+13:y-4);ctx.textAlign='start'}
+}
+function niceStep(r){const p=10**Math.floor(Math.log10(r)),f=r/p;return(f<1.5?1:f<3?2:f<7?5:10)*p}
+
+// ===================== painel =====================
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function ts(t){const d=new Date(t*1000);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+' '+String(d.getUTCHours()).padStart(2,'0')+':'+String(d.getUTCMinutes()).padStart(2,'0')}
+function panel(){
+ const T=nowT();$('now').textContent=ts(T)+' ('+D.label+')';
+ const vis=D.setups.map((s,i)=>({s,i})).filter(o=>o.s.armed<=T);
+ const st=o=>o.s.endT&&o.s.endT<=T?o.s.state:'armed';
+ const c={armed:0,touched:0,invalid:0,expired:0};vis.forEach(o=>c[st(o)]++);
+ $('stats').innerHTML=[['aguardando',c.armed],['X retorno',c.touched],['invalidados',c.invalid],['expirados',c.expired]].map(([l,v])=>'<div><b>'+v+'</b><span>'+l+'</span></div>').join('');
+ const done=vis.filter(o=>o.s.res&&o.s.res.t<=T),w=done.filter(o=>o.s.res.win).length;
+ $('res').textContent=done.length?'Teste rápido (fora do indicador): entrada na borda do POI, stop no extremo da captura, alvo 2R → '+w+' ganhos, '+(done.length-w)+' perdas.':'Teste rápido de resultado aparece quando houver retornos ao POI resolvidos.';
+ const lab={armed:'aguardando',touched:'X',invalid:'invalidado',expired:'expirado'};
+ $('setups').innerHTML=vis.slice().reverse().map(o=>{const s=st(o);return '<li data-i="'+o.i+'"'+(o.i===sel?' class="sel"':'')+'><span class="d">'+ts(o.s.bosTime)+'</span><span class="'+(o.s.dir<0?'sell">VENDA':'buy">COMPRA')+' '+grade(o.s.score)+' ('+o.s.score+')'+(o.s.liqValid?' · válido':'')+'</span><span class="tag'+(s==='touched'?' x':'')+'">'+lab[s]+'</span></li>'}).join('')||'<li><span></span><span class="d">Nenhum setup ainda.</span></li>';
+ const al=D.alerts.filter(a=>a.k<=T&&wantAlert(a)).slice(-40).reverse();
+ $('alerts').innerHTML=al.map(a=>'<li'+(a.s?' data-i="'+D.setups.indexOf(a.s)+'"':'')+'><span class="d">'+ts(a.k)+'</span><span>'+esc(a.txt)+'</span></li>').join('')||'<li><span></span><span class="d">Sem alertas até aqui.</span></li>'}
+function wantAlert(a){return a.type==='touch'||(a.type==='valid'&&P.alertValid)||(a.type==='vsweep'&&P.alertValidSweep)||(a.type==='armed'&&P.alertArmed)||(a.type==='sweep'&&P.alertSweep)}
+function buildParams(){
+ $('params').innerHTML=FIELDS.map(([k,l,t,o])=>'<label for="p_'+k+'">'+l+'</label>'+(t==='num'?'<input id="p_'+k+'" type="number" step="'+o+'" value="'+P[k]+'">':t==='chk'?'<input id="p_'+k+'" type="checkbox"'+(P[k]?' checked':'')+'>':'<select id="p_'+k+'">'+o.map(([v,n])=>'<option value="'+v+'"'+(P[k]===v?' selected':'')+'>'+n+'</option>').join('')+'</select>')).join('');
+ for(const [k,,t] of FIELDS)$('p_'+k).addEventListener('change',e=>{const el=e.target;P[k]=t==='num'?Math.max(0,+el.value||0):t==='chk'?el.checked:el.value;
+  if(!['showHistory','showValid','alertArmed','alertSweep','alertValid','alertValidSweep'].includes(k))compute();draw();panel()})}
+
+// ===================== replay =====================
+let toastT=0;
+function setNow(i){const prev=nowT();nowIdx=Math.max(0,Math.min(D.re.length-1,i));$('slider').value=nowIdx;const T=nowT();
+ if(playing){const nv=visibleCount();if(view.right>=nv-8)view.right=nv+3;
+  const fresh=D.alerts.filter(a=>a.k>prev&&a.k<=T&&wantAlert(a));
+  if(fresh.length){const a=fresh[fresh.length-1];$('toast').textContent='Alerta: '+a.txt;$('toast').style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>$('toast').style.display='none',4000);beep();
+   if(a.s&&a.type==='touch'&&(+$('speed').value)<=20){pause()}}}
+ draw();panel()}
+let ac=null;function beep(){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.06;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.15)}catch(e){}}
+let raf=0,acc=0,lastF=0;
+function loop(ts){if(!playing)return;const dt=lastF?ts-lastF:16;lastF=ts;acc+=dt/1000*(+$('speed').value)*(300/D.secE)/5*5;
+ const stepBars=Math.floor(acc);if(stepBars>0){acc-=stepBars;if(nowIdx>=D.re.length-1){pause();return}setNow(nowIdx+stepBars)}raf=requestAnimationFrame(loop)}
+function play(){if(nowIdx>=D.re.length-1)setNow(Math.floor(D.re.length*.35));playing=true;lastF=0;acc=0;$('play').textContent='❚❚ Pausar';try{ac=ac||new AudioContext()}catch(e){}raf=requestAnimationFrame(loop)}
+function pause(){playing=false;cancelAnimationFrame(raf);$('play').textContent='▶ Replay'}
+
+// ===================== eventos =====================
+document.querySelectorAll('[data-tf]').forEach(b=>b.addEventListener('click',()=>{
+ const R0=series(),tMid=R0[Math.max(0,Math.min(R0.length-1,Math.floor(view.right)))].t;
+ view.tf=+b.dataset.tf;document.querySelectorAll('[data-tf]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ view.right=findIdx(series(),tMid);draw()}));
+$('gen').addEventListener('click',()=>{pause();load(synth(Date.now()%100000),'dados de exemplo')});
+$('file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;pause();
+ const rows=parseCSV(await f.text());if(rows.length<500){$('msg').textContent='Não consegui ler velas suficientes desse arquivo ('+rows.length+'). Use o CSV exportado do MT5 (Símbolos → Barras → Exportar), de preferência M1.';return}
+ load(rows,esc(f.name)+' · '+rows.length+' velas')});
+$('play').addEventListener('click',()=>playing?pause():play());
+$('slider').addEventListener('input',e=>{pause();const nv0=visibleCount(),atEnd=view.right>=nv0-2;setNow(+e.target.value);if(atEnd)view.right=visibleCount()+3;draw()});
+function jump(i){const s=D.setups[i];if(!s)return;sel=i;const R=series(),t=s.touchT||s.endT||s.bosTime;
+ if(t>nowT()){} view.right=Math.min(visibleCount()+3,findIdx(R,t)+Math.floor((cv.clientWidth-64)/view.bw*.3));draw();panel()}
+for(const id of ['setups','alerts'])$(id).addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)jump(+li.dataset.i)});
+const ptrs=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,e.clientX);
+ if(ptrs.size===1)drag={x:e.clientX,r:view.right};else{const xs=[...ptrs.values()];pinch={d:Math.abs(xs[0]-xs[1]),bw:view.bw};drag=null}});
+cv.addEventListener('pointermove',e=>{const rc=cv.getBoundingClientRect();view.mouse={x:e.clientX-rc.left,y:e.clientY-rc.top};
+ if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,e.clientX);
+ if(pinch&&ptrs.size===2){const xs=[...ptrs.values()];view.bw=Math.max(2,Math.min(40,pinch.bw*Math.abs(xs[0]-xs[1])/Math.max(20,pinch.d)))}
+ else if(drag)view.right=drag.r-(e.clientX-drag.x)/view.bw;
+ ohlc();draw()});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size)drag=null};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{view.mouse=null;$('ohlc').textContent='';draw()});
+cv.addEventListener('wheel',e=>{e.preventDefault();view.bw=Math.max(2,Math.min(40,view.bw*(e.deltaY>0?.88:1.13)));draw()},{passive:false});
+function ohlc(){const g=view.geo;if(!g||!view.mouse)return;const i=Math.round(view.right-(g.pr-view.mouse.x)/view.bw+.5);const b=g.R[i];
+ $('ohlc').textContent=b&&i<=g.i1?ts(b.t)+'  A '+fmt(b.o)+'  M '+fmt(b.h)+'  m '+fmt(b.l)+'  F '+fmt(b.c):''}
+const ro=new ResizeObserver(()=>draw());ro.observe(cv);
+const mo=new MutationObserver(()=>draw());mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>draw());
+addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;if(e.key==='ArrowRight')setNow(nowIdx+1);else if(e.key==='ArrowLeft')setNow(nowIdx-1);else if(e.key===' '){e.preventDefault();playing?pause():play()}});
+
+// modo claro/escuro (lembrado neste navegador)
+const root=document.documentElement;
+function isDark(){const t=root.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function themeLabel(){$('theme').textContent=isDark()?'Modo claro':'Modo escuro'}
+try{const t=localStorage.getItem('lps-theme');if(t==='dark'||t==='light')root.dataset.theme=t}catch(e){}
+$('theme').addEventListener('click',()=>{const t=isDark()?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('lps-theme',t)}catch(e){}themeLabel();draw()});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeLabel);
+themeLabel();
+
+buildParams();
+// Dentro do app Streamlit: usa as velas enviadas pelo app (window.DUG_DATA = [[t,o,h,l,c],...])
+if(Array.isArray(window.DUG_DATA)&&window.DUG_DATA.length>50){document.body.classList.add('embed');
+ if(window.DUG_SO_BOS){P.validOnlyBos=true;buildParams()}
+ load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'dados do app')}
+else load(synth(4127),'dados de exemplo');
+}
+</script>
+</body>
+</html>
