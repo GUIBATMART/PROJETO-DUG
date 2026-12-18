@@ -1,0 +1,246 @@
+# Especificação — da apostila "ET completa" para regras do scanner
+
+Fonte: `ET_completa.pdf` (721 slides). Números entre colchetes, como **[p706]**, são a página do PDF.
+Este documento traduz cada conceito do material em uma regra que o código consegue testar,
+separando o que é **obrigatório** do que é **confluência** (aumenta a nota do sinal).
+
+---
+
+## 0. Mapa do material
+
+| Páginas | Conteúdo | Uso no scanner |
+|---|---|---|
+| 1–82 | Mentalidade, gestão de risco, plano de trading | nenhum (stop barato XAUUSD: até 300 pips [p81]) |
+| 83–235 | Mercado, leilão, VSA (volume, spread, absorção) | futuro (volume de tick como confluência) |
+| 236–358 | Wyckoff: acumulação/distribuição, Spring/UTAD, fases | conceito de captura e teste |
+| 359–506 | **SMC/ICT: Order Block, BOS, CHoCH, inducement, premium/discount** | **núcleo das Etapas 3–5** |
+| 507–618 | Elliott | não usado |
+| 619–695 | RSI, padrões, Volume Profile (vários slides repetidos) | RSI = confluência |
+| 696–720 | **Checklists operacionais (Modelos #1, #2, #3)** | **define o fluxo do scanner** |
+
+## 1. Qual modelo o scanner implementa
+
+O fluxo descrito no projeto (liquidez → captura → oferta/demanda → quebra → POI → retorno)
+corresponde quase exatamente ao **Modelo #1** [p705]:
+
+1. Encontrar a liquidez nítida
+2. Captura de liquidez expressiva
+3. Divergência no RSI na captura *(confluência, não obrigatória [p710])*
+4. Entrada de interesse contrário com **CHoCH**
+5. Ponto de entrada nítido (Order Block / 50%) e risco × retorno
+
+O **Modelo #2** [p696] (OB forte → criação de liquidez antes da mitigação → entrada no início ou nos 50% do bloco)
+e o **Modelo #3** [p701] (CHoCH de indução → zona abaixo/acima dos 50% → a favor da última captura → inválido sobre S/R)
+entram como **critérios de qualidade do POI** (Etapa 4) e podem virar modos separados depois.
+
+> ⚠️ **Terminologia:** no projeto está escrito "BOS" depois da captura. No material, a primeira quebra
+> contra o movimento que capturou é um **CHoCH** [p422, p711]; **BOS** é a quebra a favor do fluxo
+> (continuação) [p413–417], e o material sugere um BOS confirmando o CHoCH [p434] com dois pontos
+> de entrada possíveis [p435]. Ver decisão D1.
+
+---
+
+## 2. Etapa 1 — Liquidez (M15)
+
+### 2.1 Tipos de liquidez [p706–708]
+
+| Tipo | Definição no material | Regra no código | Status v0.2 |
+|---|---|---|---|
+| **EQH / EQL** | topos/fundos nivelados; "quanto mais nítido melhor" | ≥2 swings dentro da tolerância, nível intacto entre eles; nota sobe com nº de toques | ✅ feito |
+| **BSL / SSL** | topo/fundo extremo de onde saiu o movimento forte | swing que originou uma perna que rompeu estrutura | ≈ "expressivo" (aproximação por janela) |
+| **SH / SL** | topos de baixa / fundos de alta deixados nos retrocessos da tendência | último fundo válido em alta (que gerou BOS); último topo válido em baixa | ❌ falta (depende do motor de estrutura) |
+
+### 2.2 Qualidade conforme a tendência [p459, p644]
+
+- Em **tendência de alta**, a liquidez boa está nos **fundos** (abaixo dos pullbacks); liquidez em topo é "não tão boa".
+- Em **tendência de baixa**, a boa está nos **topos**.
+- Fundos/topos que **começam a nivelar** acumulam ainda mais liquidez [p644].
+
+→ O scanner precisa saber a tendência (motor de estrutura da Etapa 3) para dar nota à liquidez.
+Regra: `liquidez a favor` = SSL em alta / BSL em baixa → nota maior.
+
+### 2.3 Swing de qualidade [p488–489]
+
+> "Retrocessos de qualidade são aqueles que capturam a liquidez abaixo dos mínimos ou acima dos máximos;
+> fora isso, consideramos como um movimento só. Para isso o retrocesso deve **perder a mínima do último
+> candle que criou a última máxima**."
+
+Isso é uma regra objetiva e diferente do fractal (N velas de cada lado) da v0.2:
+
+```
+Em perna de alta, com máxima atual H criada pelo candle k:
+  um topo só fica confirmado quando algum candle posterior fizer low < low[k].
+  Enquanto isso não acontecer, novas máximas apenas estendem a mesma perna.
+(espelhado para a baixa)
+```
+
+### 2.4 Topo/fundo válido (significativo) [p423]
+
+> "É aquele deixado antes de uma renovação de estrutura… o fundo ou topo deixado antes da realização do BOS."
+
+```
+Em alta: quando o preço faz BOS (fecha acima do último topo válido),
+         o fundo mais baixo entre esse topo e o BOS vira o "fundo válido" (proteção).
+Perder o fundo válido = CHoCH de baixa.
+```
+
+---
+
+## 3. Etapa 2 — Captura de liquidez
+
+| Critério | Fonte | Regra |
+|---|---|---|
+| Ultrapassar o nível | [p643] stops ficam além de todo topo/fundo | `high > nível` (topos) — ✅ v0.2 |
+| **Pavio x fechamento** | Spring/UTAD exigem fechamento além [p315]; em SMC um BOS só por pavio "pode ser captura" [p482] | classificar os dois — ✅ v0.2 |
+| **Captura expressiva x sutil** | [p709] expressiva = "CHoCH **em posição** de captura" (genuíno); sutil = "CHoCH **após** a captura" (possível, inferior) | profundidade além do nível ≥ X·ATR **e** CHoCH acontecendo com o preço ainda na região da captura |
+| Retorno rápido | [p301] "é importante que os preços retornem relativamente rápido" | nº de velas até fechar de volta do lado de dentro ≤ N |
+| Divergência RSI | [p710] preço renova, RSI não | confluência opcional |
+| Captura a favor da tendência maior | [p427, p703] "a favor da última captura de liquidez melhor" | confluência |
+
+---
+
+## 4. Etapa 3 — Oferta/Demanda e quebra de estrutura (M5)
+
+### 4.1 Quebra (CHoCH / BOS) — 3 qualidades [p413–415, p424–426]
+
+| Nível | Definição | Uso |
+|---|---|---|
+| **Q1** | fechamento além do **pavio** do topo/fundo válido | melhor — aceito |
+| **Q2** | fechamento além do **fechamento** do topo/fundo, sem passar o pavio | bom — aceito |
+| **Q3** | só **pavio** além, nenhum fechamento | pior — **rejeitado** (pode ser captura [p482]) |
+
+Isso bate com "confirmação pelo fechamento do corpo" do projeto: aceitar Q1 e Q2, com Q1 valendo mais.
+
+### 4.2 Intenção (deslocamento) [p418, p431, p702]
+
+> "Se a impulsão que quebra o CHoCH mostrar interesse, **candles mais cheios, direcional, ineficiência**, deixará o cenário melhor."
+
+Regras mensuráveis para a perna que quebra:
+- corpo/range médio das velas da perna ≥ `X` (ex.: 0,6);
+- amplitude da perna ≥ `k` × ATR;
+- existência de **FVG/ineficiência** na perna (gap entre máxima da vela i‑1 e mínima da vela i+1) [p409, p432];
+- CHoCH **sem ineficiência** = configuração possivelmente ruim [p470].
+
+### 4.3 Sinais de alerta (invalidação)
+
+- CHoCH cujo movimento **parou em cima de um suporte/resistência** = bandeira vermelha [p586].
+- Zona de compra **sobre uma resistência** (ou de venda sobre suporte) não é válida [p701 item 4, p704].
+- CHoCH antes de mitigar um bloco de TF maior pode ser **inducement** (CHoCH falso) [p428–429, p500].
+
+---
+
+## 5. Etapa 4 — POI (M5, refino M1)
+
+### 5.1 O que é o bloco
+
+| Tipo | Definição | Fonte |
+|---|---|---|
+| OB clássico | última vela contrária antes do impulso que quebrou estrutura (pode ser doji/absorção) | [p391] |
+| OB engolfado | se a última vela contrária for muito extensa, usar a vela antes do "engolfo" | [p392] |
+| Wick OB | pavios ≥ 2× o corpo; o bloco é o pavio da **primeira** vela do impulso | [p473] |
+| BTS / STB | vela cheia repentina que rompe a mín./máx. da anterior e é ignorada em seguida; ideal após forte captura | [p491] |
+| Fair Value OB | FVG no meio do impulso | [p406] |
+
+### 5.2 O que valida o bloco como POI (obrigatórios)
+
+1. **Efeito:** o impulso que saiu do bloco **rompeu estrutura** (CHoCH/BOS Q1–Q2) [p363, p416].
+2. **Contexto de liquidez:** o bloco está na região que **limpou a liquidez** (ou muito perto dela) [p371–374]. É a própria definição de POI no material: *"região que limpou toda a liquidez e costuma dar direcionamento"* [p371].
+3. **Localização em desconto:** para compra, abaixo dos 50% da última impulsão (acima para venda) [p350, p701, p712].
+
+### 5.3 Confluências (nota)
+
+| Confluência | Fonte |
+|---|---|
+| Deixou **ineficiência** após o bloco | [p409, p697] |
+| OB engolfado | [p697] |
+| **Criação de liquidez antes da mitigação** (EQL/EQH se formando acima do bloco de compra) | Modelo #2 [p698–699], [p401, p647] |
+| Características de BTS/STB | [p411, p491] |
+| A favor do fluxo do TF maior | [p370, p427, p496] |
+| Bloco de TF maior contém o bloco refinado (M1 dentro do M5) | [p429, p496] |
+| Divergência no RSI na captura | [p710] |
+
+### 5.4 Inducement (rebaixa a nota ou aponta outro POI)
+
+- FVG/bloco **mal posicionado** (acima dos 50% numa compra) costuma ser inducement [p408].
+- Se há **outra ineficiência com outro bloco mais abaixo**, o mais próximo tende a ser inducement e o mais distante, o melhor [p410].
+
+---
+
+## 6. Etapa 5 — Retorno ao POI e alerta
+
+| Regra | Fonte |
+|---|---|
+| Mitigação costuma acontecer **ao tocar** o bloco ou por volta dos **50% do bloco** | [p385] |
+| Entrar no toque se o risco já for pequeno; senão nos 50% | [p386, p700] |
+| Stop além do extremo da captura | [p354] |
+| Aproximações ao bloco geram sweep (liquidez) e confirmam a mitigação | [p492] |
+| Marcador **amarelo** no ponto de entrada (os slides usam esse mesmo círculo amarelo) | [p458, p460, p491] |
+
+**Invalidação do POI:** vela fecha além do bloco (do lado do stop), ou o preço forma nova estrutura contrária antes de voltar, ou o POI expira por tempo.
+
+---
+
+## 7. Pontuação proposta (para ser calibrada com operações reais)
+
+```
+OBRIGATÓRIO (se faltar, não há sinal)
+  [Etapa 2] captura de liquidez nítida (EQH/EQL, BSL/SSL, SH/SL)
+  [Etapa 3] CHoCH de qualidade Q1 ou Q2 na direção oposta à captura
+  [Etapa 4] OB/POI na origem do impulso, em desconto (≤50% da impulsão)
+  [Etapa 4] POI não está em cima de S/R contrário
+
+CONFLUÊNCIAS (+1 cada; A+ ≥ 4, A = 2–3, B = 0–1)
+  captura expressiva (CHoCH em posição de captura)
+  quebra Q1 (fechamento além do pavio)
+  ineficiência (FVG) na perna do CHoCH
+  liquidez a favor da tendência (SSL em alta / BSL em baixa)
+  EQH/EQL com 3+ toques
+  divergência RSI na captura
+  liquidez criada antes da mitigação
+  BOS de confirmação após o CHoCH
+```
+
+---
+
+## 8. Ajustes recomendados na v0.2 (Etapas 1–2)
+
+1. **Swing pela regra do material** [p489] em vez do fractal fixo, ou os dois como opção (manter fractal para comparação).
+2. Adicionar **SH/SL** (fundos válidos da tendência) e renomear "expressivo" para **BSL/SSL**.
+3. Dar **nota à liquidez pela tendência** [p459] depois que o motor de estrutura existir.
+4. Medir **profundidade** e **tempo de retorno** da captura (para "expressiva x sutil").
+
+## 9. Decisões (respondidas pelo operador)
+
+- **D1 — CHoCH ou BOS?** → **CHoCH + BOS.** O POI só é armado depois do BOS que confirma o CHoCH.
+- **D2 — Qual modelo primeiro?** → Modelo #1 (fluxo do projeto). #2/#3 ficam como modos futuros.
+- **D3 — Onde marca o X amarelo?** → **No primeiro toque no bloco** (borda proximal).
+- **D4 — Liquidez contra a tendência** → **não é descartada, recebe nota menor** (−1 na pontuação).
+- **D5 — Qual vela é o OB** quando há várias velas contrárias seguidas → padrão do material [p391]:
+  **só a última vela contrária** (`InpObMode = OB_LAST_CANDLE`). A opção `OB_CANDLE_GROUP` usa o
+  grupo inteiro (zona maior, mais toques, stop maior). Pode ser trocada no input.
+
+## 10. Topo/fundo válido — padrão "N" (validado com o operador, v0.4)
+
+Exemplos enviados pelo operador (XAUUSD M15) e respostas:
+
+1. **Formação:** perna impulsiva → retração → retomada. O extremo da retração (pavio) é o topo/fundo válido.
+2. **Validação:** quando a perna 3 quebra a estrutura (fecha além do extremo da perna 1). Antes disso não é liquidez.
+3. **Tamanho:** sem mínimo. O que conta como perna é o retrocesso de qualidade (p489).
+4. **Quantidade:** cada retração que gera quebra cria um nível novo; vários podem estar ativos.
+5. **Oportunidade:** vem depois da captura do topo/fundo válido (fluxo CHoCH + BOS → POI → X amarelo).
+6. **Fim:** depois de capturado, o nível é deixado de lado.
+
+Implementação: cada quebra do motor de estrutura M15 traz `originIdx` = maior máxima (quebra de baixa)
+ou menor mínima (quebra de alta) entre o nível rompido e a vela da quebra. Esse é o extremo da retração.
+Quebras de CHoCH também geram nível (opção `InpValidOnlyBos` para ignorá-las).
+
+Pendente com o operador: captura com **fechamento** além do nível conta como captura ou já é rompimento?
+Hoje aceita os dois e o alerta diz qual foi.
+
+## 11. Pendências (combinadas em 18/12/2026)
+
+- **Captura com fechamento além do nível:** pergunta enviada ao Cleverson (conta como captura ou já é
+  rompimento?). Até a resposta, **mantém os dois jeitos**: o app aceita pavio e fechamento além e marca qual foi.
+- **Avisos fora do MT5:** Telegram ou e-mail (Etapa 6). Ainda vamos decidir o melhor caminho.
+- **Repositório:** daqui pra frente o projeto inteiro fica só no **PROJETO-DUG** (indicador MT5, simulador,
+  app Streamlit com o agente e esta especificação). O repositório Trade não recebe mais atualizações.

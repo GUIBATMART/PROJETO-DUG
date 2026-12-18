@@ -2,3 +2,8 @@
 __pycache__/
 *.pyc
 .streamlit/secrets.toml
+*.ex5
+*.log
+.DS_Store
+Thumbs.db
+*.zip
