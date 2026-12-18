@@ -15,13 +15,16 @@ agentes de IA (Groq) para analisar a liquidez e as notícias do ouro. **Não env
 
 Só usa velas fechadas: o que é marcado não muda depois (sem repintura).
 
-## O que tem na tela
+## Abas
 
+**Scanner de Liquidez**
 - Gráfico M15 com os níveis válidos ativos e capturados.
 - Preço atual, tendência e o topo e o fundo válidos mais próximos.
 - Tabela de todos os níveis.
+
+**Agente de IA** (página própria)
+- Chat com o Analista de Liquidez sobre os níveis da aba Scanner (mesma fonte de dados).
 - **Analisar com IA:** um time de agentes (notícias do ouro + analista de liquidez) explica o cenário.
-- **Pergunte ao Analista de Liquidez:** chat sobre os níveis da tela.
 
 Fontes de dados: Yahoo Finance (ouro futuro **GC=F**, 15m), **CSV de barras do MT5** ou dados de exemplo.
 
@@ -48,7 +51,11 @@ streamlit run streamlit_app.py
 
 | Arquivo | O que é |
 |---|---|
-| `streamlit_app.py` | a página (interface, gráficos e agentes de IA) |
+| `streamlit_app.py` | entrada do app: monta as abas |
+| `paginas/scanner.py` | aba Scanner de Liquidez (gráfico, níveis e tabela) |
+| `paginas/agente.py` | aba Agente de IA (chat e análise) |
+| `comum.py` | dados, gráfico e contexto compartilhados |
+| `agentes.py` | agentes de IA (phidata + Groq) e a metodologia |
 | `liq_engine.py` | motor: estrutura, quebras e topos/fundos válidos (mesmas regras do indicador MT5) |
 | `requirements.txt` | dependências |
 | `.env.example` | modelo do `.env` (nunca suba o `.env` para o GitHub) |

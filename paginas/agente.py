@@ -1,0 +1,68 @@
+# Aba 2: Agente de IA (Analista de Liquidez) com chat proprio.
+# Usa os mesmos dados da aba Scanner; se o usuario abrir esta aba primeiro, busca no Yahoo Finance.
+import os
+import sys
+
+import streamlit as st
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from agentes import MODELO_PADRAO, dsa_cria_agentes, dsa_roda  # noqa: E402
+from comum import dsa_analisa, dsa_contexto, dsa_dados_atuais  # noqa: E402
+
+st.sidebar.title("Agente de IA")
+st.sidebar.markdown("""
+- O analista conhece a metodologia do topo/fundo válido ("N") e a captura de liquidez.
+- Ele usa os níveis da aba **Scanner de Liquidez** (mesma fonte de dados).
+- **Analisar com IA** cruza a liquidez com as notícias do ouro.
+- Não envia ordens e não é recomendação de investimento.
+""")
+modelo = st.sidebar.text_input("Modelo Groq", MODELO_PADRAO)
+if st.sidebar.button("Limpar conversa"):
+    st.session_state.dsa_chat = []
+
+st.title(":robot_face: Agente de IA — Analista de Liquidez")
+
+tem_chave = bool(os.getenv("GROQ_API_KEY", "").strip())
+if not tem_chave:
+    st.warning("Configure GROQ_API_KEY (no .env ou nos Secrets do Streamlit) para usar o agente.")
+
+dados = dsa_dados_atuais()
+if dados is None:
+    st.info("Sem dados ainda. Abra a aba **Scanner de Liquidez** e escolha a fonte dos dados.")
+    st.stop()
+
+niveis, tendencia = dsa_analisa(dados["hist"], dados["so_bos"])
+contexto = dsa_contexto(dados["hist"], niveis, tendencia, dados["origem"])
+st.caption(f"Dados: {dados['origem']} · última vela M15 {dados['hist'].index[-1]:%d/%m %H:%M} (UTC)")
+
+if st.button("Analisar com IA", disabled=not tem_chave):
+    with st.spinner("Os agentes estão analisando a liquidez e as notícias. Aguarde..."):
+        _, time_agentes = dsa_cria_agentes(modelo)
+        texto = dsa_roda(time_agentes, "Analise a liquidez do XAUUSD abaixo e cruze com as noticias de hoje "
+                                       "que podem mover o ouro.\n\n" + contexto, modelo)
+        if texto:
+            st.session_state.setdefault("dsa_chat", []).append(("assistant", texto))
+
+if "dsa_chat" not in st.session_state:
+    st.session_state.dsa_chat = []
+for papel, texto in st.session_state.dsa_chat:
+    with st.chat_message(papel):
+        st.markdown(texto)
+
+pergunta = st.chat_input("Ex.: qual liquidez está mais perto e o que preciso esperar?", disabled=not tem_chave)
+if pergunta:
+    st.session_state.dsa_chat.append(("user", pergunta))
+    with st.chat_message("user"):
+        st.markdown(pergunta)
+    with st.chat_message("assistant"):
+        with st.spinner("Pensando..."):
+            agente_liquidez, _ = dsa_cria_agentes(modelo)
+            historico = "\n".join(f"{p}: {t}" for p, t in st.session_state.dsa_chat[-6:])
+            texto = dsa_roda(agente_liquidez, f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}", modelo)
+            if texto:
+                st.markdown(texto)
+    if texto:
+        st.session_state.dsa_chat.append(("assistant", texto))
+
+with st.expander("Contexto enviado ao agente"):
+    st.code(contexto)
