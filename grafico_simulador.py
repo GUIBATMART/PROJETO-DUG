@@ -3,7 +3,7 @@
 O arquivo grafico/simulador.html e uma copia exata do simulador publicado.
 Aqui ele e adaptado na hora para viver dentro da pagina:
 - o CSS passa a valer so dentro de <div id="lps"> (nao mexe no resto do Streamlit);
-- o modo claro/escuro fica no proprio quadro;
+- o modo claro/escuro fica no proprio quadro e abre sempre no escuro;
 - no iPhone/iPad a pinca da zoom no grafico, nao na pagina.
 """
 import base64
@@ -69,6 +69,10 @@ def _fragmento(_mtime):
     js = _troca(js, "document.body.appendChild(probe)", "document.getElementById('lps').appendChild(probe)")
     js = _troca(js, "mo.observe(document.documentElement,", "mo.observe(document.getElementById('lps'),")
     js = _troca(js, "const root=document.documentElement;", "const root=document.getElementById('lps');")
+    # o site abre sempre no modo escuro (o botao troca so durante a visita)
+    js = _troca(js, "try{const t=localStorage.getItem('lps-theme');if(t==='dark'||t==='light')root.dataset.theme=t}catch(e){}",
+                "root.dataset.theme='dark';")
+    js = _troca(js, "try{localStorage.setItem('lps-theme',t)}catch(e){}", "")
     # atalhos de teclado so quando o grafico esta na tela e nunca enquanto digita (ex.: chat do agente)
     js = _troca(js, "addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;",
                 "addEventListener('keydown',e=>{if(!cv.isConnected||e.target.closest('input,select,textarea,[contenteditable]'))return;")
