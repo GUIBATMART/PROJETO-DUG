@@ -84,17 +84,21 @@ def _fragmento(_mtime):
     js = _troca(js, "try{localStorage.setItem('lps-theme',t)}catch(e){}", "if(window.lpsTema)window.lpsTema(t);")
     # atalhos de teclado so quando o grafico esta na tela e nunca enquanto digita (ex.: chat do agente)
     js = _troca(js, "addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;",
-                "addEventListener('keydown',e=>{if(!cv.isConnected||e.target.closest('input,select,textarea,[contenteditable]'))return;")
+                "addEventListener('keydown',e=>{if(!vivo()||e.target.closest('input,select,textarea,[contenteditable]'))return;")
     # iPhone/iPad: a pinca vai para o grafico, nao para a pagina
     js = _troca(js, "const ptrs=new Map();",
                 "for(const ev of ['gesturestart','gesturechange','gestureend'])$('wrap').addEventListener(ev,e=>e.preventDefault(),{passive:false});\n"
                 "$('wrap').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});\nconst ptrs=new Map();")
     # comeca com as velas reais que o app manda (window.DUG_DATA). Se o app nao tiver nada
     # (Yahoo fora e nada salvo no servidor), usa o ultimo dado salvo neste aparelho (localStorage).
-    js = _troca(js, "function draw(){", "function draw(){if(!D)return;")
-    js = _troca(js, "function panel(){", "function panel(){if(!D)return;")
-    js = _troca(js, "function setNow(i){", "function setNow(i){if(!D)return;")
-    js = _troca(js, "function play(){", "function play(){if(!D)return;")
+    # O Streamlit pode redesenhar o quadro (reconexao do celular, dados novos do cache) e rodar
+    # este codigo de novo. Cada copia fica no proprio escopo e a copia antiga se desliga sozinha;
+    # sem isso, dois replays rodavam juntos e o alerta/horario/listas pulavam de um para o outro.
+    js = _troca(js, "function draw(){", "function draw(){if(!D||!vivo())return;")
+    js = _troca(js, "function panel(){", "function panel(){if(!D||!vivo())return;")
+    js = _troca(js, "function setNow(i){", "function setNow(i){if(!D||!vivo())return;")
+    js = _troca(js, "function play(){", "function play(){if(!D||!vivo())return;")
+    js = _troca(js, "function loop(ts){if(!playing)return;", "function loop(ts){if(!playing)return;if(!vivo()){playing=false;return}")
     js = _troca(js, "load(synth(4127),'dados de exemplo');",
                 "{let dd=window.DUG_DATA,lab=window.DUG_LABEL,inf=window.DUG_INFO;"
                 "if(Array.isArray(dd)&&dd.length>50){if(window.DUG_FRESCO){try{localStorage.setItem('lps-ultimo',JSON.stringify({d:dd,l:lab,i:inf}))}catch(e){}}}"
@@ -106,6 +110,8 @@ def _fragmento(_mtime):
                 "const u=new URL(location.href);u.searchParams.set('atualizar',Date.now());location.href=u.href});")
     # O Streamlit filtra o HTML (DOMPurify) e apaga <script> com texto parecido com tag;
     # por isso o JavaScript vai em base64 e e decodificado no navegador.
+    js = ("window.__lpsGeracao=(window.__lpsGeracao||0)+1;(()=>{const GERACAO=window.__lpsGeracao;"
+          "const vivo=()=>GERACAO===window.__lpsGeracao&&cv.isConnected;\n" + js + "\n})();")
     b64 = base64.b64encode(js.encode("utf-8")).decode("ascii")
     roda = ("(0,eval)(new TextDecoder().decode(Uint8Array.from(atob('" + b64 + "'),c=>c.charCodeAt(0))))")
     return f'<style>{importa}{css}</style><div id="lps">{corpo}</div><script>{roda}</script>'
