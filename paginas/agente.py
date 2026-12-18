@@ -1,5 +1,5 @@
 # Aba 2: Agente de IA (Analista de Liquidez) com chat proprio.
-# Usa os mesmos dados da aba Scanner; se o usuario abrir esta aba primeiro, busca no Yahoo Finance.
+# Usa so dados reais: ouro futuro GC=F do Yahoo Finance, velas M15 (nada inventado).
 import os
 import sys
 
@@ -7,8 +7,7 @@ import streamlit as st
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agentes import MODELO_PADRAO, dsa_cria_agentes, dsa_roda  # noqa: E402
-from comum import (FONTES, ORIGEM_YAHOO, dsa_analisa, dsa_contexto,  # noqa: E402
-                   dsa_dados_exemplo, dsa_extrai_dados_ouro, dsa_le_csv_mt5, dsa_para_m15)
+from comum import ORIGEM_YAHOO, dsa_analisa, dsa_contexto, dsa_extrai_dados_ouro  # noqa: E402
 
 st.sidebar.title("Agente de IA")
 st.sidebar.markdown("""
@@ -16,9 +15,6 @@ st.sidebar.markdown("""
 - **Analisar com IA** cruza a liquidez com as notícias do ouro.
 - Não envia ordens e não é recomendação de investimento.
 """)
-fonte = st.sidebar.radio("Dados para o agente", FONTES,
-                         index=FONTES.index(st.session_state.get("dsa_fonte", FONTES[0])))
-st.session_state["dsa_fonte"] = fonte
 so_bos = st.sidebar.checkbox("Só níveis a favor da tendência", value=st.session_state.get("dsa_so_bos", False))
 st.session_state["dsa_so_bos"] = so_bos
 modelo = st.sidebar.text_input("Modelo Groq", MODELO_PADRAO)
@@ -31,31 +27,17 @@ tem_chave = bool(os.getenv("GROQ_API_KEY", "").strip())
 if not tem_chave:
     st.warning("Configure GROQ_API_KEY (no .env ou nos Secrets do Streamlit) para usar o agente.")
 
-dados = None
-if fonte == FONTES[0]:
-    try:
-        hist = dsa_extrai_dados_ouro()
-    except Exception:
-        hist = None
-    if hist is None or len(hist) < 50:
-        st.error("O Yahoo Finance não devolveu dados agora. Escolha CSV do MT5 ou dados de exemplo na barra lateral.")
-        st.stop()
-    dados = {"hist": hist, "origem": ORIGEM_YAHOO}
-elif fonte == FONTES[1]:
-    arquivo = st.file_uploader("Arquivo de barras exportado do MT5 (M1, M5 ou M15)", type=["csv", "txt"])
-    if arquivo is not None:
-        dados = {"hist": dsa_para_m15(dsa_le_csv_mt5(arquivo.getvalue().decode("utf-8", errors="ignore"))),
-                 "origem": f"CSV do MT5 ({arquivo.name})"}
-    elif st.session_state.get("dsa_dados", {}).get("origem", "").startswith("CSV"):
-        dados = st.session_state["dsa_dados"]
-    else:
-        st.info("Envie o CSV do MT5 para o agente analisar.")
-        st.stop()
-else:
-    dados = {"hist": dsa_dados_exemplo(), "origem": "dados de exemplo (inventados)"}
-if len(dados["hist"]) < 50:
-    st.warning("Poucas velas para analisar (mínimo 50 velas M15).")
+try:
+    hist = dsa_extrai_dados_ouro()
+except Exception:
+    hist = None
+if hist is None or len(hist) < 50:
+    st.error("O Yahoo Finance não devolveu os dados do ouro agora. Tente de novo em alguns minutos.")
+    if st.button("Tentar de novo"):
+        dsa_extrai_dados_ouro.clear()
+        st.rerun()
     st.stop()
+dados = {"hist": hist, "origem": ORIGEM_YAHOO}
 dados["so_bos"] = so_bos
 st.session_state["dsa_dados"] = dados
 

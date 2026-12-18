@@ -3,6 +3,7 @@
 O arquivo grafico/simulador.html e uma copia exata do simulador publicado.
 Aqui ele e adaptado na hora para viver dentro da pagina:
 - o CSS passa a valer so dentro de <div id="lps"> (nao mexe no resto do Streamlit);
+- usa so velas reais do ouro (Yahoo); nada de dados inventados;
 - o modo claro/escuro fica no proprio quadro e abre sempre no escuro;
 - no iPhone/iPad a pinca da zoom no grafico, nao na pagina.
 """
@@ -67,9 +68,9 @@ def _fragmento(_mtime):
     fonte = re.search(r'href="(https://fonts.googleapis.com/css2[^"]*)"', html)
     importa = f"@import url('{fonte.group(1)}');" if fonte else ""
 
-    css = _escopo_css(css) + "\n#lps{border-radius:8px;overflow:clip}\n#lps label.file{display:none}"
-    # "Importar CSV do MT5" sai; no lugar entra o botao de dados reais (Yahoo)
-    corpo = _troca(corpo, '<label class="file">', '<button id="real">Dados reais (ouro)</button><label class="file">')
+    # so dados reais: saem "Novos dados de exemplo" e "Importar CSV do MT5"; entra "Atualizar dados reais"
+    css = _escopo_css(css) + "\n#lps{border-radius:8px;overflow:clip}\n#lps label.file,#lps #gen{display:none}"
+    corpo = _troca(corpo, '<label class="file">', '<button id="real">Atualizar dados reais</button><label class="file">')
     # cores do canvas e tema ficam no quadro, nao no <html> do Streamlit
     js = _troca(js, "document.body.appendChild(probe)", "document.getElementById('lps').appendChild(probe)")
     js = _troca(js, "mo.observe(document.documentElement,", "mo.observe(document.getElementById('lps'),")
@@ -86,17 +87,12 @@ def _fragmento(_mtime):
     js = _troca(js, "const ptrs=new Map();",
                 "for(const ev of ['gesturestart','gesturechange','gestureend'])$('wrap').addEventListener(ev,e=>e.preventDefault(),{passive:false});\n"
                 "$('wrap').addEventListener('touchmove',e=>e.preventDefault(),{passive:false});\nconst ptrs=new Map();")
-    # comeca com os dados reais quando o app mandou (window.DUG_DATA); senao, dados de exemplo
+    # comeca com as velas reais que o app manda (window.DUG_DATA); nada de dados inventados
     js = _troca(js, "load(synth(4127),'dados de exemplo');",
-                "if(Array.isArray(window.DUG_DATA)&&window.DUG_DATA.length>50){"
-                "load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'dados reais');"
-                "$('real').textContent='Atualizar dados reais';if(window.DUG_INFO)$('msg').textContent=window.DUG_INFO}"
-                "else{load(synth(4127),'dados de exemplo');if(window.DUG_ERRO)$('msg').textContent=window.DUG_ERRO}\n"
+                "load(window.DUG_DATA.map(a=>({t:a[0],o:a[1],h:a[2],l:a[3],c:a[4]})),window.DUG_LABEL||'ouro real');"
+                "if(window.DUG_INFO)$('msg').textContent=window.DUG_INFO;\n"
                 "$('real').addEventListener('click',()=>{pause();$('real').textContent='Baixando...';$('real').disabled=true;"
-                "const u=new URL(location.href);u.searchParams.set('dados','reais');u.searchParams.set('t',Date.now());location.href=u.href});")
-    js = _troca(js, "$('gen').addEventListener('click',()=>{pause();",
-                "$('gen').addEventListener('click',()=>{pause();$('real').textContent='Dados reais (ouro)';"
-                "try{const u=new URL(location.href);u.searchParams.delete('dados');u.searchParams.delete('t');history.replaceState(null,'',u.href)}catch(e){}")
+                "const u=new URL(location.href);u.searchParams.set('atualizar',Date.now());location.href=u.href});")
     # O Streamlit filtra o HTML (DOMPurify) e apaga <script> com texto parecido com tag;
     # por isso o JavaScript vai em base64 e e decodificado no navegador.
     b64 = base64.b64encode(js.encode("utf-8")).decode("ascii")
@@ -126,9 +122,7 @@ def dsa_ouro_real(ticker="GC=F"):
 def _dados_reais_js():
     hist, tf = dsa_ouro_real()
     if hist is None:
-        erro = ("Não consegui baixar os dados reais do Yahoo agora. Mostrando dados de exemplo; "
-                "tente de novo em alguns minutos.")
-        return "window.DUG_DATA=null;window.DUG_ERRO=" + json.dumps(erro) + ";"
+        return None
     velas = [[int(t.timestamp()), round(float(o), 2), round(float(hi), 2), round(float(lo), 2), round(float(c), 2)]
              for t, o, hi, lo, c in zip(hist.index, hist["Open"], hist["High"], hist["Low"], hist["Close"])]
     ultima = hist.index[-1].tz_convert("UTC").strftime("%d/%m %H:%M")
@@ -136,14 +130,21 @@ def _dados_reais_js():
     info = (f"Dados reais: ouro futuro GC=F (Yahoo, {tf}, última vela {ultima} UTC). "
             "Pode diferir alguns dólares do XAUUSD da corretora.")
     return ("window.DUG_DATA=" + json.dumps(velas, separators=(",", ":")) + ";window.DUG_LABEL="
-            + json.dumps(rotulo) + ";window.DUG_INFO=" + json.dumps(info) + ";window.DUG_ERRO=null;")
+            + json.dumps(rotulo) + ";window.DUG_INFO=" + json.dumps(info) + ";")
 
 
 def dsa_simulador():
-    if st.query_params.get("dados") == "reais":
-        with st.spinner("Baixando as velas reais do ouro..."):
-            dados = _dados_reais_js()
-    else:
-        dados = "window.DUG_DATA=null;window.DUG_ERRO=null;"
+    # "Atualizar dados reais" recarrega a pagina com ?atualizar=...: busca de novo no Yahoo
+    if "atualizar" in st.query_params:
+        dsa_ouro_real.clear()
+        del st.query_params["atualizar"]
+    with st.spinner("Baixando as velas reais do ouro..."):
+        dados = _dados_reais_js()
+    if dados is None:
+        st.error("O Yahoo Finance não devolveu os dados do ouro agora. Tente de novo em alguns minutos.")
+        if st.button("Tentar de novo"):
+            dsa_ouro_real.clear()
+            st.rerun()
+        return
     dados = dados.replace("<", "\\u003c")
     st.html("<script>" + dados + "</script>" + _fragmento(os.path.getmtime(_ARQUIVO)), unsafe_allow_javascript=True)
