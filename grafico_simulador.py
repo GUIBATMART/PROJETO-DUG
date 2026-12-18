@@ -69,10 +69,11 @@ def _fragmento(_mtime):
     js = _troca(js, "document.body.appendChild(probe)", "document.getElementById('lps').appendChild(probe)")
     js = _troca(js, "mo.observe(document.documentElement,", "mo.observe(document.getElementById('lps'),")
     js = _troca(js, "const root=document.documentElement;", "const root=document.getElementById('lps');")
-    # o site abre sempre no modo escuro (o botao troca so durante a visita)
+    # o site abre sempre no escuro; a escolha do botao vale ate fechar a aba
     js = _troca(js, "try{const t=localStorage.getItem('lps-theme');if(t==='dark'||t==='light')root.dataset.theme=t}catch(e){}",
-                "root.dataset.theme='dark';")
-    js = _troca(js, "try{localStorage.setItem('lps-theme',t)}catch(e){}", "")
+                "{let t='dark';try{t=sessionStorage.getItem('lps-tema')||'dark'}catch(e){}root.dataset.theme=t==='light'?'light':'dark'}")
+    # o botao do simulador troca o tema do site inteiro (tema.py)
+    js = _troca(js, "try{localStorage.setItem('lps-theme',t)}catch(e){}", "if(window.lpsTema)window.lpsTema(t);")
     # atalhos de teclado so quando o grafico esta na tela e nunca enquanto digita (ex.: chat do agente)
     js = _troca(js, "addEventListener('keydown',e=>{if(e.target.closest('input,select'))return;",
                 "addEventListener('keydown',e=>{if(!cv.isConnected||e.target.closest('input,select,textarea,[contenteditable]'))return;")
