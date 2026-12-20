@@ -38,8 +38,7 @@ st.sidebar.markdown("""
 """)
 so_bos = st.sidebar.checkbox("Só níveis a favor da tendência", value=st.session_state.get("dsa_so_bos", False))
 st.session_state["dsa_so_bos"] = so_bos
-modelo = st.sidebar.text_input("Modelo Groq", MODELO_PADRAO)
-st.sidebar.caption(f"Chaves da Groq: {len(dsa_chaves())} (revezamento automático quando uma bate no limite)")
+modelo = MODELO_PADRAO
 if st.sidebar.button("Limpar conversa"):
     st.session_state.dsa_chat = []
 
