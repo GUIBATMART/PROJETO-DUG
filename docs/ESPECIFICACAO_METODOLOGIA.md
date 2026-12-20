@@ -245,3 +245,49 @@ Hoje aceita os dois e o alerta diz qual foi.
   Indicador grava a fila (`InpQueue`) → EA envia por WebRequest. Falta compilar e testar no MT5.
 - **Repositório:** daqui pra frente o projeto inteiro fica só no **PROJETO-DUG** (indicador MT5, simulador,
   app Streamlit com o agente e esta especificação). O repositório Trade não recebe mais atualizações.
+- **Estrutura do POI 1-2-3 (seção 12):** regras novas enviadas em 20/12/2026. Aguardando as respostas da seção 12.4
+  para programar no indicador e no simulador.
+
+## 12. Estrutura do POI 1-2-3 (exemplos do operador, 20/12/2026)
+
+Material: 14 prints enviados pelo Cleverson (`Nova pasta.zip`), com o título **"estrutura POI — 1, 2 ou 5 min"**.
+Comentário dele: *"ele precisa identificar esses padrões, após a captura de topo ou fundo válido"* e
+*"ele já tá lendo massa os topos e fundos"* (aprovou a leitura de topo/fundo válido da seção 10).
+
+### 12.1 O padrão (compra; venda é o espelho)
+
+1. **Topo 1 → fundo 2 → topo 3**, com o topo 3 acima do topo 1 (estrutura de alta, padrão "N").
+2. **"Puxa pra baixo, quebra fundo 2":** a correção depois do topo 3 passa abaixo do fundo 2 (captura a liquidez do fundo 2).
+3. **"Puxa pra cima, quebra topo 3":** o preço volta e rompe o topo 3. Aqui o padrão fica confirmado.
+4. **Região de POI:** caixa que começa no topo 3 e vai **do nível do topo 3 até a mínima (pavio) da correção** que quebrou o fundo 2.
+5. **Entrada:** quando o preço volta à caixa depois do rompimento do topo 3 (X amarelo no primeiro toque).
+
+Venda: fundo 1 → topo 2 → fundo 3 (abaixo do fundo 1); a correção passa acima do topo 2; o preço rompe o fundo 3;
+a caixa vai do nível do fundo 3 até a máxima da correção.
+
+Prints que mostram o padrão: `poi compra`, `xauusd`, `venda`, `estrutura POI`, `poidemanda1/2/3`, `poioferta`,
+`poioferta2`, `CHAT192` ("POI lindo"), `Captura 230502` (sem caixa).
+
+### 12.2 Força do POI (`dug1.png`)
+
+- **Mais forte:** POI formado logo na estrutura (a correção que capturou o fundo 2), com retorno próximo.
+- **Tende a ser mais fraco:** POI na base de uma lateralização antiga, depois de uma subida longa, com retorno distante.
+  Proposta: nota menor para POI longe da estrutura ou formado depois de lateralização longa.
+
+### 12.3 Diferenças para o que o scanner faz hoje (v0.4)
+
+| Hoje | Novo padrão |
+|---|---|
+| CHoCH + BOS no M5 | 1-2-3 + captura do 2 + rompimento do 3, no M1/M2/M5 |
+| POI = última vela contrária (OB) | POI = região do topo 3 até o extremo da correção |
+| Sem exigência de captura interna | A correção **precisa** quebrar o fundo 2 (topo 2 na venda) |
+
+### 12.4 Perguntas para o operador (antes de programar)
+
+1. A correção precisa **fechar** abaixo do fundo 2 ou basta o **pavio**?
+2. A entrada é no toque no topo da caixa (nível do topo 3) ou nos 50% da caixa?
+3. Stop além da mínima da correção (fundo da caixa)?
+4. O padrão substitui o CHoCH + BOS + último candle ou entra como um **modo a mais** do scanner?
+5. Ele precisa vir depois da captura de um topo/fundo válido do **M15**, ou vale sozinho no M1/M2/M5?
+6. Qual tempo gráfico usar por padrão: M1, M2 ou M5? (M2 é montado juntando 2 velas de M1.)
+7. O print `Captura 225931` (queda sem caixa) é exemplo de quê?
