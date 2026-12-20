@@ -30,7 +30,7 @@ def dsa_m15_com_m1(h15):
     h15 = h15.tz_convert("UTC") if h15.index.tz is not None else h15.tz_localize("UTC")
     return pd.concat([h15[h15.index < m15.index[0]], m15])
 
-st.sidebar.title("Assistente Dug Business")
+st.sidebar.markdown('<div class="dug-rot">Assistente Dug Business</div>', unsafe_allow_html=True)
 st.sidebar.markdown("""
 - Conhece todas as regras do scanner: topo/fundo válido ("N"), captura, CHoCH + BOS, estrutura 1-2-3, POI, nota.
 - **Analisar com IA** cruza a liquidez com as notícias do ouro.
