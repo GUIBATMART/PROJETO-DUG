@@ -30,6 +30,23 @@ _CSS_BASE = (
     "#lps-lua:hover{background:rgba(128,128,128,.18)}"
     "#lps-lua svg{width:1.35rem;height:1.35rem}"
     "[data-testid=stChatInput] textarea{font-size:16px!important}"
+    # chat do assistente com cara de chat: baloes, letra normal, tabela rolando dentro do balao
+    ".dug-tit{font-size:1.3rem;font-weight:700;line-height:1.3;margin:.2rem 0 .1rem}"
+    "[data-testid=stChatMessage]:not(#a):not(#b){background:transparent!important;padding:.15rem 0!important;gap:0;width:100%;justify-content:flex-start!important}"
+    "[data-testid=stChatMessage] [data-testid^=stChatMessageAvatar]{display:none}"
+    "[data-testid=stChatMessageContent]:not(#a){margin:0 auto 0 0!important;flex:0 1 auto;max-width:85%;min-width:0;padding:.55rem .85rem;border-radius:18px 18px 18px 4px;"
+    " background:rgba(128,128,128,.16)}"
+    "[data-testid=stChatMessage]:not(#a):not(#b):has([data-testid=stChatMessageAvatarUser]){justify-content:flex-end!important}"
+    "[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) [data-testid=stChatMessageContent]:not(#a):not(#b){margin:0 0 0 auto!important;"
+    " border-radius:18px 18px 4px 18px;background:rgba(227,167,47,.22)}"
+    "[data-testid=stChatMessageContent] *{font-size:.95rem!important;line-height:1.45!important}"
+    "[data-testid=stChatMessageContent] h1,[data-testid=stChatMessageContent] h2,[data-testid=stChatMessageContent] h3,"
+    "[data-testid=stChatMessageContent] h4,[data-testid=stChatMessageContent] h5,[data-testid=stChatMessageContent] h6{"
+    " font-weight:700!important;margin:.35rem 0 .2rem!important;padding:0!important}"
+    "[data-testid=stChatMessageContent] [data-testid=stHeaderActionElements]{display:none}"
+    "[data-testid=stChatMessageContent] table{display:block;overflow-x:auto;max-width:100%}"
+    "[data-testid=stChatMessageContent] th,[data-testid=stChatMessageContent] td{padding:.25rem .5rem!important;font-size:.85rem!important}"
+    "[data-testid=stMain]{overflow-x:hidden}"
 )
 
 _CSS_ESCURO = _CSS_BASE + (

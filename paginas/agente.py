@@ -42,25 +42,6 @@ modelo = st.sidebar.text_input("Modelo Groq", MODELO_PADRAO)
 if st.sidebar.button("Limpar conversa"):
     st.session_state.dsa_chat = []
 
-# Cara de chat: baloes (usuario a direita), letra normal, sem titulos grandes e tabela rolando dentro do balao
-st.html("""<style>
-.dug-tit{font-size:1.3rem;font-weight:700;line-height:1.3;margin:.2rem 0 .1rem}
-[data-testid=stChatMessage]:not(#a):not(#b){background:transparent!important;padding:.15rem 0!important;gap:0;width:100%;justify-content:flex-start!important}
-[data-testid=stChatMessage] [data-testid^=stChatMessageAvatar]{display:none}
-[data-testid=stChatMessageContent]:not(#a){margin:0 auto 0 0!important;flex:0 1 auto;max-width:85%;min-width:0;padding:.55rem .85rem;border-radius:18px 18px 18px 4px;
- background:rgba(128,128,128,.16)}
-[data-testid=stChatMessage]:not(#a):not(#b):has([data-testid=stChatMessageAvatarUser]){justify-content:flex-end!important}
-[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) [data-testid=stChatMessageContent]:not(#a):not(#b){margin:0 0 0 auto!important;
- border-radius:18px 18px 4px 18px;background:rgba(227,167,47,.22)}
-[data-testid=stChatMessageContent] *{font-size:.95rem!important;line-height:1.45!important}
-[data-testid=stChatMessageContent] h1,[data-testid=stChatMessageContent] h2,[data-testid=stChatMessageContent] h3,
-[data-testid=stChatMessageContent] h4,[data-testid=stChatMessageContent] h5,[data-testid=stChatMessageContent] h6{
- font-weight:700!important;margin:.35rem 0 .2rem!important;padding:0!important}
-[data-testid=stChatMessageContent] [data-testid=stHeaderActionElements]{display:none}
-[data-testid=stChatMessageContent] table{display:block;overflow-x:auto;max-width:100%}
-[data-testid=stChatMessageContent] th,[data-testid=stChatMessageContent] td{padding:.25rem .5rem!important;font-size:.85rem!important}
-[data-testid=stMain]{overflow-x:hidden}
-</style>""")
 st.markdown('<div class="dug-tit">Assistente Dug Business</div>', unsafe_allow_html=True)
 
 tem_chave = bool(os.getenv("GROQ_API_KEY", "").strip())
@@ -116,7 +97,7 @@ for papel, texto in st.session_state.dsa_chat:
     with st.chat_message(papel):
         st.markdown(texto)
 
-pergunta = st.chat_input("Ex.: qual liquidez está mais perto e o que preciso esperar?", disabled=not tem_chave)
+pergunta = st.chat_input("Pergunte sobre a liquidez do ouro...", disabled=not tem_chave)
 if pergunta:
     st.session_state.dsa_chat.append(("user", pergunta))
     with st.chat_message("user"):
@@ -126,7 +107,7 @@ if pergunta:
         with lugar.container(), st.spinner("Pensando..."):
             agente_liquidez, _ = dsa_cria_agentes(modelo)
             historico = "\n".join(f"{p}: {t}" for p, t in st.session_state.dsa_chat[-6:])
-            texto = dsa_roda(agente_liquidez, f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}", modelo)
+            texto = dsa_roda(agente_liquidez, f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}\n\nResponda so a ultima mensagem do usuario, como num chat. Se for so um cumprimento, responda em uma frase curta, sem analise.", modelo)
         if texto:
             lugar.markdown(texto)
     if texto:
