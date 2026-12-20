@@ -11,7 +11,7 @@
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ecebe6);--mute:light-dark(#6b6b66,#9a9a93);
 --plane:light-dark(#d8d8d4,#2a2a28);--line:light-dark(#c4c4bf,#3a3a37);--yel:#ffe600;
---hi:light-dark(#c1121f,#ff5a5f);--lo:light-dark(#0b4f8a,#5aa9ff);--sw:light-dark(#b0129a,#e65ad2);
+--hi:light-dark(#c1121f,#ff5a5f);--compra:light-dark(#1a7f37,#3fb950);--lo:light-dark(#0b4f8a,#5aa9ff);--sw:light-dark(#b0129a,#e65ad2);
 --sell:light-dark(rgba(193,18,31,.16),rgba(255,90,95,.18));--buy:light-dark(rgba(11,79,138,.16),rgba(90,169,255,.18));
 --end:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.07))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -50,7 +50,24 @@ h2{font-size:16px;font-weight:600;margin:0 0 8px}
 #alerts{font-size:12px;line-height:1.35}#alerts li{padding:5px 4px}
 .tag{font-size:13px;padding:0 6px;border-radius:4px;background:var(--plane)}
 .tag.x{background:var(--yel);color:#111}
-.sell{color:var(--hi)}.buy{color:var(--lo)}
+.sell{color:var(--hi)}.buy{color:var(--compra)}
+#setups,#alerts{font-size:13px;line-height:1.35;max-height:none}
+#setups li,#alerts li{display:block;padding:7px 4px}
+.l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.l2{font-size:12px;color:var(--mute);margin-top:2px}
+.lado{font-weight:700}
+.nota{font-size:11px;font-weight:700;padding:0 5px;border-radius:4px;border:1px solid currentColor}
+.st{margin-left:auto;font-size:11px;font-weight:600;padding:1px 7px;border-radius:10px;background:var(--plane);color:var(--mute);white-space:nowrap}
+.st.touched{background:var(--yel);color:#111}.st.invalid{color:var(--hi);opacity:.8}.st.expired{opacity:.6}
+.st.armed{color:var(--ink)}
+#alerts li.dia,#setups li.dia{cursor:default;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);padding:10px 4px 3px;border-bottom:0}
+#alerts li.dia:hover{background:none}
+.ic{display:inline-block;width:16px;text-align:center;font-weight:700}
+.ic.valid{color:var(--sw)}.ic.sweep,.ic.vsweep{color:light-dark(#a07800,var(--yel))}.ic.armed{color:var(--mute)}
+#alerts li.touch{background:color-mix(in srgb,var(--yel) 14%,transparent)}
+#alerts li.touch .ic{color:light-dark(#a07800,var(--yel))}
+#alerts .l2{padding-left:22px}
+li.mais{text-align:center;color:var(--mute);font-size:12px;font-weight:600;border-bottom:0!important}
 #alerts li{grid-template-columns:auto 1fr}
 .params{display:grid;grid-template-columns:minmax(0,1fr) 122px;gap:6px 10px;align-items:center;font-size:14px}
 .params input,.params select{width:100%;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px}
@@ -397,7 +414,7 @@ function parseCSV(text){
  rows.sort((a,b)=>a.t-b.t);return rows}
 
 // ===================== estado =====================
-let D=null,view={tf:300,right:0,bw:8},nowIdx=0,sel=-1,playing=false,lastNow=0;
+let limS=10,limA=10,D=null,view={tf:300,right:0,bw:8},nowIdx=0,sel=-1,playing=false,lastNow=0;
 const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');
 const SEC={60:'M1',300:'M5',900:'M15'};
 
@@ -416,11 +433,14 @@ function compute(){
  else D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
  D.alerts=[];
  for(const s of D.setups){const side=s.dir<0?'VENDA':'COMPRA',z=fmt(Math.min(s.proximal,s.distal))+'–'+fmt(Math.max(s.proximal,s.distal));
-  D.alerts.push({k:s.armed,s,type:'armed',txt:side+' | POI armado ('+(s.model==='n123'?'1-2-3 '+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
-  if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
+  const mod=s.model==='n123'?'1-2-3 '+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS',lv2=s.dir<0?'topo':'fundo';
+  D.alerts.push({k:s.armed,s,type:'armed',ti:side+' · POI armado',de:mod+' · '+z+' · nota '+grade(s.score)+' ('+s.score+')',txt:side+' | POI armado ('+(s.model==='n123'?'1-2-3 '+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
+  if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',ti:side+' · retorno ao POI '+z,
+   de:'nota '+grade(s.score)+' ('+s.score+') · stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)+(s.liqValid?' · após captura do '+lv2+' válido':''),txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
  for(const e of D.liq.events){const lv=(e.isHigh?'topo':'fundo');
-  if(e.type==='valid')D.alerts.push({k:e.time+D.secC,type:'valid',txt:(e.isHigh?'Topo':'Fundo')+' de liquidez M15 VÁLIDO formado em '+fmt(e.level)});
+  if(e.type==='valid')D.alerts.push({k:e.time+D.secC,type:'valid',ti:(e.isHigh?'Topo':'Fundo')+' válido formado',de:'liquidez M15 em '+fmt(e.level),txt:(e.isHigh?'Topo':'Fundo')+' de liquidez M15 VÁLIDO formado em '+fmt(e.level)});
   else if(e.type==='swept'||e.type==='broken')D.alerts.push({k:e.time+D.secC,type:e.valid?'vsweep':'sweep',
+   ti:e.valid?'Captura do '+lv+' válido':'Captura de '+(e.isHigh?'topos':'fundos'),de:fmt(e.level)+' · '+(e.type==='broken'?'fechou além':'pavio'),
    txt:(e.valid?'CAPTURA do '+lv+' válido ':'Captura de '+(e.isHigh?'topos ':'fundos '))+fmt(e.level)+(e.type==='broken'?' (fechou além)':' (pavio)')})}
  D.alerts.sort((a,b)=>a.k-b.k);D.ms=performance.now()-t0}
 const fmt=x=>x.toFixed(2);
@@ -516,13 +536,25 @@ function panel(){
  const vis=D.setups.map((s,i)=>({s,i})).filter(o=>o.s.armed<=T);
  const st=o=>o.s.endT&&o.s.endT<=T?o.s.state:'armed';
  const c={armed:0,touched:0,invalid:0,expired:0};vis.forEach(o=>c[st(o)]++);
- $('stats').innerHTML=[['aguardando',c.armed],['X retorno',c.touched],['invalidados',c.invalid],['expirados',c.expired]].map(([l,v])=>'<div><b>'+v+'</b><span>'+l+'</span></div>').join('');
+ $('stats').innerHTML=[['aguardando',c.armed],['tocou no POI',c.touched],['invalidados',c.invalid],['expirados',c.expired]].map(([l,v])=>'<div><b>'+v+'</b><span>'+l+'</span></div>').join('');
  const done=vis.filter(o=>o.s.res&&o.s.res.t<=T),w=done.filter(o=>o.s.res.win).length;
  $('res').textContent=done.length?'Teste rápido (fora do indicador): entrada na borda do POI, stop no extremo da captura, alvo 2R → '+w+' ganhos, '+(done.length-w)+' perdas.':'Teste rápido de resultado aparece quando houver retornos ao POI resolvidos.';
- const lab={armed:'aguardando',touched:'X',invalid:'invalidado',expired:'expirado'};
- $('setups').innerHTML=vis.slice().reverse().map(o=>{const s=st(o);return '<li data-i="'+o.i+'"'+(o.i===sel?' class="sel"':'')+'><span class="d">'+ts(o.s.bosTime)+'</span><span class="'+(o.s.dir<0?'sell">VENDA':'buy">COMPRA')+' '+grade(o.s.score)+' ('+o.s.score+')'+(o.s.liqValid?' · válido':'')+'</span><span class="tag'+(s==='touched'?' x':'')+'">'+lab[s]+'</span></li>'}).join('')||'<li><span></span><span class="d">Nenhum setup ainda.</span></li>';
- const al=D.alerts.filter(a=>a.k<=T&&wantAlert(a)).slice(-40).reverse();
- $('alerts').innerHTML=al.map(a=>'<li'+(a.s?' data-i="'+D.setups.indexOf(a.s)+'"':'')+'><span class="d">'+ts(a.k)+'</span><span>'+esc(a.txt)+'</span></li>').join('')||'<li><span></span><span class="d">Sem alertas até aqui.</span></li>'}
+ const lab={armed:'Aguardando',touched:'Tocou no POI',invalid:'Invalidado',expired:'Expirou'};
+ const hm=t=>ts(t).slice(6),dia=t=>Math.floor(t/86400),hoje=dia(T);
+ const nomeDia=t=>{const d=dia(t);return d===hoje?'Hoje':d===hoje-1?'Ontem':ts(t).slice(0,5)};
+ const mais=(n,tot,q)=>tot>n?'<li class="mais" data-mais="'+q+'">ver mais ('+(tot-n)+')</li>':'';
+ const sv=vis.slice().reverse();
+ $('setups').innerHTML=sv.slice(0,limS).map(o=>{const s=st(o),z=fmt(Math.min(o.s.proximal,o.s.distal))+'–'+fmt(Math.max(o.s.proximal,o.s.distal));
+  return '<li data-i="'+o.i+'"'+(o.i===sel?' class="sel"':'')+'><div class="l1"><span class="lado '+(o.s.dir<0?'sell">VENDA':'buy">COMPRA')+'</span>'
+  +'<span class="nota '+(o.s.dir<0?'sell':'buy')+'">'+grade(o.s.score)+' ('+o.s.score+')</span><span class="st '+s+'">'+lab[s]+'</span></div>'
+  +'<div class="l2">'+ts(o.s.bosTime)+' · POI '+z+' · stop '+fmt(o.s.ext)+(o.s.liqValid?' · após captura de válido':'')+'</div></li>'}).join('')
+  +mais(limS,sv.length,'s')||'<li><span class="d">Nenhum setup ainda.</span></li>';
+ const ic={valid:'●',vsweep:'↯',sweep:'↯',armed:'◆',touch:'◎'};
+ const todos=D.alerts.filter(a=>a.k<=T&&wantAlert(a)).reverse(),al=todos.slice(0,limA);let ult=null,h='';
+ for(const a of al){const nd=nomeDia(a.k);if(nd!==ult){h+='<li class="dia">'+nd+'</li>';ult=nd}
+  h+='<li class="'+a.type+'"'+(a.s?' data-i="'+D.setups.indexOf(a.s)+'"':'')+'><div class="l1"><span class="ic '+a.type+'">'+ic[a.type]+'</span><span class="d">'+hm(a.k)+'</span><b>'+esc(a.ti||a.txt)+'</b></div>'
+   +(a.de?'<div class="l2">'+esc(a.de)+'</div>':'')+'</li>'}
+ $('alerts').innerHTML=(h+mais(limA,todos.length,'a'))||'<li><span class="d">Sem alertas até aqui.</span></li>'}
 function wantAlert(a){return a.type==='touch'||(a.type==='valid'&&P.alertValid)||(a.type==='vsweep'&&P.alertValidSweep)||(a.type==='armed'&&P.alertArmed)||(a.type==='sweep'&&P.alertSweep)}
 function buildParams(){
  const campo=k=>{const [,l,t,o]=FIELDS.find(f=>f[0]===k);return '<label for="p_'+k+'">'+l+'</label>'+(t==='num'?'<input id="p_'+k+'" type="number" step="'+o+'" value="'+P[k]+'">':t==='chk'?'<input id="p_'+k+'" type="checkbox"'+(P[k]?' checked':'')+'>':'<select id="p_'+k+'">'+o.map(([v,n])=>'<option value="'+v+'"'+(P[k]===v?' selected':'')+'>'+n+'</option>').join('')+'</select>')};
@@ -565,7 +597,7 @@ $('play').addEventListener('click',()=>playing?pause():play());
 $('slider').addEventListener('input',e=>{pause();const nv0=visibleCount(),atEnd=view.right>=nv0-2;setNow(+e.target.value);if(atEnd)view.right=visibleCount()+3;draw()});
 function jump(i){const s=D.setups[i];if(!s)return;sel=i;const R=series(),t=s.touchT||s.endT||s.bosTime;
  if(t>nowT()){} view.right=Math.min(visibleCount()+3,findIdx(R,t)+Math.floor((cv.clientWidth-64)/view.bw*.3));draw();panel()}
-for(const id of ['setups','alerts'])$(id).addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)jump(+li.dataset.i)});
+for(const id of ['setups','alerts'])$(id).addEventListener('click',e=>{const m=e.target.closest('li[data-mais]');if(m){if(m.dataset.mais==='s')limS+=20;else limA+=20;panel();return}const li=e.target.closest('li[data-i]');if(li)jump(+li.dataset.i)});
 const ptrs=new Map();let drag=null,pinch=null;
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,e.clientX);
  if(ptrs.size===1)drag={x:e.clientX,r:view.right};else{const xs=[...ptrs.values()];pinch={d:Math.abs(xs[0]-xs[1]),bw:view.bw};drag=null}});
