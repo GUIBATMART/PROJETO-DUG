@@ -44,21 +44,60 @@ LIMITE DO CONTEXTO: voce recebe so os topos/fundos validos do M15 e as ultimas c
 """
 
 
-# Roda um agente e transforma erros comuns da Groq em mensagens claras
-def dsa_roda(agente, pedido, modelo):
-    try:
-        return dsa_limpa_resposta(agente.run(pedido).content)
-    except Exception as erro:
-        msg = str(erro)
-        if "rate_limit" in msg or "429" in msg:
-            st.error("Limite de uso da Groq atingido (plano grátis: tokens por minuto). Espere 1 minuto e tente de novo.")
-        elif "model_not_found" in msg or "decommissioned" in msg or "does not exist" in msg:
-            st.error(f"O modelo '{modelo}' não está disponível na Groq. Troque o modelo na barra lateral.")
-        elif "invalid_api_key" in msg or "401" in msg:
-            st.error("Chave da Groq inválida. Confira a GROQ_API_KEY no .env.")
-        else:
-            st.error(f"Erro ao chamar a IA: {msg[:300]}")
+# Chaves da Groq em revezamento: GROQ_API_KEY, GROQ_API_KEY_2 ... GROQ_API_KEY_9 (ou GROQ_API_KEYS separadas
+# por virgula). Quando uma chave bate no limite (ou e recusada), o assistente passa sozinho para a proxima.
+def dsa_chaves():
+    nomes = ["GROQ_API_KEY"] + [f"GROQ_API_KEY_{n}" for n in range(2, 10)]
+    chaves = [os.getenv(n, "").strip() for n in nomes]
+    chaves += [c.strip() for c in os.getenv("GROQ_API_KEYS", "").split(",")]
+    vistas = []
+    for c in chaves:
+        if c and c not in vistas:
+            vistas.append(c)
+    return vistas
+
+
+@st.cache_resource
+def _dsa_revezamento():
+    return {"atual": 0}                 # chave em uso (vale para todos os usuarios do app)
+
+
+# Roda o agente ("liquidez" ou "time") revezando as chaves; erros viram mensagens claras
+def dsa_roda(tipo, pedido, modelo):
+    chaves = dsa_chaves()
+    if not chaves:
+        st.error("Nenhuma chave da Groq configurada.")
         return None
+    estado = _dsa_revezamento()
+    inicio = estado["atual"] % len(chaves)
+    ultimo = ""
+    for passo in range(len(chaves)):
+        i = (inicio + passo) % len(chaves)
+        liquidez, time_agentes = dsa_cria_agentes(modelo, chaves[i])
+        agente = liquidez if tipo == "liquidez" else time_agentes
+        try:
+            resposta = dsa_limpa_resposta(agente.run(pedido).content)
+            if i != estado["atual"] % len(chaves):
+                st.toast(f"Chave {estado['atual'] % len(chaves) + 1} no limite: usando a chave {i + 1} da Groq.")
+            estado["atual"] = i
+            return resposta
+        except Exception as erro:
+            ultimo = str(erro)
+            limite = "rate_limit" in ultimo or "429" in ultimo
+            recusada = "invalid_api_key" in ultimo or "401" in ultimo
+            if not (limite or recusada):
+                break                    # erro que outra chave nao resolve
+    msg = ultimo
+    if "rate_limit" in msg or "429" in msg:
+        st.error(f"Limite de uso da Groq atingido nas {len(chaves)} chave(s) (plano grátis: tokens por minuto). "
+                 "Espere 1 minuto e tente de novo.")
+    elif "model_not_found" in msg or "decommissioned" in msg or "does not exist" in msg:
+        st.error(f"O modelo '{modelo}' não está disponível na Groq. Troque o modelo na barra lateral.")
+    elif "invalid_api_key" in msg or "401" in msg:
+        st.error("Chave da Groq inválida. Confira as chaves nos Secrets do Streamlit.")
+    else:
+        st.error(f"Erro ao chamar a IA: {msg[:300]}")
+    return None
 
 
 # Remove os blocos de ferramentas e o raciocinio <think> dos modelos DeepSeek R1
@@ -68,18 +107,18 @@ def dsa_limpa_resposta(texto):
 
 ########## Agentes de IA ##########
 
-@st.cache_resource
-def dsa_cria_agentes(modelo):
+@st.cache_resource(show_spinner=False)
+def dsa_cria_agentes(modelo, chave):
     dsa_agente_noticias = Agent(name="DSA Agente de Noticias do Ouro",
                                 role="Buscar na web as noticias que movem o ouro hoje (Fed, juros, dolar, inflacao, geopolitica)",
-                                model=Groq(id=modelo),
+                                model=Groq(id=modelo, api_key=chave),
                                 tools=[DuckDuckGo()],
                                 instructions=["Sempre inclua as fontes", "Responda em portugues do Brasil"],
                                 show_tool_calls=True, markdown=True)
 
     dsa_agente_liquidez = Agent(name="Assistente Dug Business",
                                 role="Assistente Dug Business: interpretar a liquidez do XAUUSD segundo a metodologia do operador",
-                                model=Groq(id=modelo),
+                                model=Groq(id=modelo, api_key=chave),
                                 instructions=[METODOLOGIA,
                                               "Use SOMENTE os niveis e precos do contexto enviado; nao invente precos",
                                               "Diga qual liquidez esta mais perto e o que precisa acontecer para virar oportunidade",
@@ -93,7 +132,7 @@ def dsa_cria_agentes(modelo):
                                 markdown=True)
 
     multi_ai_agent = Agent(team=[dsa_agente_noticias, dsa_agente_liquidez],
-                           model=Groq(id=modelo),
+                           model=Groq(id=modelo, api_key=chave),
                            instructions=["Sempre inclua as fontes das noticias",
                                          "Formato de chat: paragrafos curtos, sem titulos ou cabecalhos markdown (#) e sem emojis",
                                          "No maximo uma tabela pequena (ate 3 colunas)",

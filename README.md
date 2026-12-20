@@ -47,9 +47,12 @@ Dados: só reais, do Yahoo Finance (ouro futuro **GC=F**). O app não usa dados 
 3. **Advanced settings → Secrets**:
    ```
    GROQ_API_KEY = "sua_chave_aqui"
+   GROQ_API_KEY_2 = "segunda_chave_opcional"
    GROQ_MODEL = "openai/gpt-oss-120b"
    ```
-4. **Deploy**.
+   Pode ter até 9 chaves (`GROQ_API_KEY`, `GROQ_API_KEY_2` … `GROQ_API_KEY_9`). Quando uma bate no limite
+   da Groq, o assistente passa sozinho para a próxima. A barra lateral do assistente mostra quantas chaves achou.
+4. **Deploy**. Para mudar os Secrets depois: no app, **Manage app → ⋮ → Settings → Secrets**.
 
 ## Rodar no computador
 

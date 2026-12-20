@@ -7,7 +7,7 @@ import pandas as pd
 import streamlit as st
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from agentes import MODELO_PADRAO, dsa_cria_agentes, dsa_roda  # noqa: E402
+from agentes import MODELO_PADRAO, dsa_chaves, dsa_roda  # noqa: E402
 from comum import ORIGEM_YAHOO, dsa_analisa, dsa_contexto, dsa_extrai_dados_ouro  # noqa: E402
 from grafico_simulador import dsa_ouro_real  # noqa: E402
 
@@ -39,12 +39,13 @@ st.sidebar.markdown("""
 so_bos = st.sidebar.checkbox("Só níveis a favor da tendência", value=st.session_state.get("dsa_so_bos", False))
 st.session_state["dsa_so_bos"] = so_bos
 modelo = st.sidebar.text_input("Modelo Groq", MODELO_PADRAO)
+st.sidebar.caption(f"Chaves da Groq: {len(dsa_chaves())} (revezamento automático quando uma bate no limite)")
 if st.sidebar.button("Limpar conversa"):
     st.session_state.dsa_chat = []
 
 st.markdown('<div class="dug-tit">Assistente Dug Business</div>', unsafe_allow_html=True)
 
-tem_chave = bool(os.getenv("GROQ_API_KEY", "").strip())
+tem_chave = bool(dsa_chaves())
 if not tem_chave:
     st.warning("Configure GROQ_API_KEY (no .env ou nos Secrets do Streamlit) para usar o agente.")
 
@@ -85,8 +86,7 @@ st.caption(f"Dados: {dados['origem']} · última vela M15 {dados['hist'].index[-
 
 if st.button("Analisar com IA", disabled=not tem_chave):
     with st.spinner("Os agentes estão analisando a liquidez e as notícias. Aguarde..."):
-        _, time_agentes = dsa_cria_agentes(modelo)
-        texto = dsa_roda(time_agentes, "Analise a liquidez do XAUUSD abaixo e cruze com as noticias de hoje "
+        texto = dsa_roda("time", "Analise a liquidez do XAUUSD abaixo e cruze com as noticias de hoje "
                                        "que podem mover o ouro.\n\n" + contexto, modelo)
         if texto:
             st.session_state.setdefault("dsa_chat", []).append(("assistant", texto))
@@ -105,9 +105,8 @@ if pergunta:
     with st.chat_message("assistant"):
         lugar = st.empty()                    # um so elemento: a resposta entra no lugar do "Pensando..."
         with lugar.container(), st.spinner("Pensando..."):
-            agente_liquidez, _ = dsa_cria_agentes(modelo)
             historico = "\n".join(f"{p}: {t}" for p, t in st.session_state.dsa_chat[-6:])
-            texto = dsa_roda(agente_liquidez, f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}\n\nResponda so a ultima mensagem do usuario, como num chat. Se for so um cumprimento, responda em uma frase curta, sem analise.", modelo)
+            texto = dsa_roda("liquidez", f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}\n\nResponda so a ultima mensagem do usuario, como num chat. Se for so um cumprimento, responda em uma frase curta, sem analise.", modelo)
         if texto:
             lugar.markdown(texto)
     if texto:
