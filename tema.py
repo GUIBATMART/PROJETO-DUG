@@ -34,7 +34,7 @@ _CSS_BASE = (
     ".dug-tit{font-size:1.3rem;font-weight:700;line-height:1.3;margin:0 0 .1rem}"
     # barra lateral mais larga (no celular quase a tela toda) para o texto nao quebrar tanto
     "@media(min-width:737px){[data-testid=stSidebar][aria-expanded=true]{width:22rem!important;min-width:22rem!important}}"
-    "@media(max-width:736px){[data-testid=stSidebar][aria-expanded=true]{width:92vw!important;min-width:92vw!important;max-width:92vw!important}}"
+    "@media(max-width:736px){[data-testid=stSidebar][aria-expanded=true]{width:78vw!important;min-width:78vw!important;max-width:78vw!important}}"
     "[data-testid=stSidebar] [data-testid=stMarkdownContainer] p,[data-testid=stSidebar] li{font-size:.92rem}"
     "[data-testid=stMainBlockContainer]:has(.dug-tit){padding-top:3.6rem!important}"
     "[data-testid=stChatMessage]:not(#a):not(#b){background:transparent!important;padding:.15rem 0!important;gap:0;width:100%;justify-content:flex-start!important}"
