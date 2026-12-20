@@ -147,9 +147,9 @@ def dsa_tema():
 # Rodape: "Desenvolvido por GBMTECH" + Instagram e WhatsApp
 _INSTA = "https://www.instagram.com/gbmtech_/"
 _CSS_RODAPE = (
-    "<style>#dug-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1.2rem;"
-    "margin:2.5rem 0 .5rem;padding-top:1rem;border-top:1px solid rgba(128,128,128,.25);"
-    "font-size:.85rem;opacity:.75}"
+    "<style>#dug-rodape{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:.4rem .9rem;"
+    "margin:1.5rem 0 .5rem;padding:0 1.4rem;font-size:.72rem;opacity:.7}"
+    "#dug-rodape i{width:.85rem!important;height:.85rem!important}"
     "#dug-rodape a{display:inline-flex;align-items:center;gap:.35rem;color:inherit;text-decoration:none}"
     "#dug-rodape a:hover{opacity:.7}"
     "#dug-rodape i{display:inline-block;width:1.05rem;height:1.05rem;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}"
