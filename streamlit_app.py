@@ -36,4 +36,4 @@ paginas = st.navigation([
 # Tema claro/escuro do site todo (abre no escuro; o botao do simulador troca tudo)
 dsa_tema()
 paginas.run()
-dsa_rodape(lateral=paginas.url_path == "agente")
+dsa_rodape(fixo=paginas.url_path == "agente")

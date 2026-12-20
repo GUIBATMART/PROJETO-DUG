@@ -88,8 +88,16 @@ if st.button("Analisar com IA", disabled=not tem_chave):
     with st.spinner("Os agentes estão analisando a liquidez e as notícias. Aguarde..."):
         texto = dsa_roda("time", "Analise a liquidez do XAUUSD abaixo e cruze com as noticias de hoje "
                                        "que podem mover o ouro.\n\n" + contexto, modelo)
+        if not texto:
+            # o time (noticias + liquidez) falhou ou voltou vazio: responde so com a liquidez
+            texto = dsa_roda("liquidez", "Analise a liquidez do XAUUSD abaixo, como num chat, em paragrafos "
+                                         "curtos (sem as noticias, que nao puderam ser buscadas agora).\n\n" + contexto, modelo)
+            if texto:
+                st.info("Não consegui buscar as notícias agora: a análise abaixo usa só a liquidez.")
         if texto:
             st.session_state.setdefault("dsa_chat", []).append(("assistant", texto))
+        else:
+            st.warning("A IA não devolveu resposta. Espere 1 minuto (limite da Groq) e tente de novo.")
 
 if "dsa_chat" not in st.session_state:
     st.session_state.dsa_chat = []

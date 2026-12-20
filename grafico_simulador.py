@@ -80,7 +80,11 @@ def _fragmento(_mtime):
         "#lps #speed{-webkit-appearance:none;appearance:none;box-sizing:border-box;height:40px;min-height:40px;"
         "padding:0 30px 0 14px;font-size:15px;line-height:38px;background-repeat:no-repeat;background-position:right 10px center;"
         "background-size:12px;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E\")}"
-        "#lps .bar button,#lps .bar label.file{box-sizing:border-box;height:40px}")
+        "#lps .bar button,#lps .bar label.file{box-sizing:border-box;height:40px}"
+        # titulo igual ao do Assistente Dug Business (fonte, tamanho e posicao)
+        "#lps header{padding:0 1rem 8px}#lps header h1{font-family:'Source Sans',sans-serif;font-size:1.3rem;"
+        "font-weight:700;line-height:1.3}"
+        "@media(min-width:736px){#lps header{padding-left:5rem;padding-right:5rem}}")
     corpo = _troca(corpo, '<label class="file">', '<button id="real">Atualizar dados reais</button><label class="file">')
     # cores do canvas e tema ficam no quadro, nao no <html> do Streamlit
     # o script original fica dentro de um bloco { }: o "vivo" e ligado logo depois do canvas existir

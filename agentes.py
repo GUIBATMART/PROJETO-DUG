@@ -112,7 +112,7 @@ def dsa_cria_agentes(modelo, chave):
     dsa_agente_noticias = Agent(name="DSA Agente de Noticias do Ouro",
                                 role="Buscar na web as noticias que movem o ouro hoje (Fed, juros, dolar, inflacao, geopolitica)",
                                 model=Groq(id=modelo, api_key=chave),
-                                tools=[DuckDuckGo()],
+                                tools=[DuckDuckGo(fixed_max_results=5, timeout=8)],
                                 instructions=["Sempre inclua as fontes", "Responda em portugues do Brasil"],
                                 show_tool_calls=True, markdown=True)
 
