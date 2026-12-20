@@ -160,7 +160,7 @@ _CSS_RODAPE = (
     "#dug-rodape.fixo{position:fixed;left:0;right:0;bottom:0;z-index:100000;margin:0;border-top:0;opacity:.7;"
     "flex-wrap:nowrap;justify-content:flex-start;gap:.9rem;font-size:.72rem;white-space:nowrap;padding:.15rem 1.4rem calc(.55rem + env(safe-area-inset-bottom))}"
     "#dug-rodape.fixo i{width:.85rem;height:.85rem}"
-    "body:has(#dug-rodape.fixo) [data-testid=stBottomBlockContainer]{padding-bottom:2.7rem!important}"
+    "body:has(#dug-rodape.fixo) [data-testid=stBottomBlockContainer]{padding-bottom:3.1rem!important}"
     "@media(min-width:736px){#dug-rodape.fixo{left:var(--dug-lateral,0)}}</style>"
 )
 
