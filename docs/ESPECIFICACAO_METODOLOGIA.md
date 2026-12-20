@@ -245,8 +245,8 @@ Hoje aceita os dois e o alerta diz qual foi.
   Indicador grava a fila (`InpQueue`) → EA envia por WebRequest. Falta compilar e testar no MT5.
 - **Repositório:** daqui pra frente o projeto inteiro fica só no **PROJETO-DUG** (indicador MT5, simulador,
   app Streamlit com o agente e esta especificação). O repositório Trade não recebe mais atualizações.
-- **Estrutura do POI 1-2-3 (seção 12):** regras novas enviadas em 20/12/2026. Aguardando as respostas da seção 12.4
-  para programar no indicador e no simulador.
+- **Estrutura do POI 1-2-3 (seção 12):** programada como modo a mais (12.5). Ajustar quando o Cleverson
+  responder a seção 12.4. Falta compilar no MT5.
 
 ## 12. Estrutura do POI 1-2-3 (exemplos do operador, 20/12/2026)
 
@@ -291,3 +291,17 @@ Prints que mostram o padrão: `poi compra`, `xauusd`, `venda`, `estrutura POI`, 
 5. Ele precisa vir depois da captura de um topo/fundo válido do **M15**, ou vale sozinho no M1/M2/M5?
 6. Qual tempo gráfico usar por padrão: M1, M2 ou M5? (M2 é montado juntando 2 velas de M1.)
 7. O print `Captura 225931` (queda sem caixa) é exemplo de quê?
+
+### 12.5 Implementado como modo a mais (v0.5, 20/12/2026)
+
+O operador do projeto mandou programar já, enquanto as perguntas da 12.4 não têm resposta. Escolhas provisórias:
+
+- Modo a mais: `InpPoiModel` (MT5) / "Modelo de POI" (simulador). O padrão continua CHoCH + BOS.
+- O padrão é procurado depois de **qualquer captura** do M15 (com `InpOnlyValidSetups`, só depois de topo/fundo válido).
+- Tempo gráfico padrão **M1** (M2 e M5 como opção); janela de 120 velas da captura até a quebra do 3.
+- Captura do 2 por **pavio**; quebra do 3 por **fechamento**.
+- Entrada no **toque no topo da caixa** (nível do 3); stop além do extremo da correção.
+- Invalida se uma vela fechar além da caixa; expira em `InpPoiExpiryMin`.
+- Dois padrões da mesma direção não se encavalam (o próximo começa depois da quebra do anterior).
+- Nota: tendência do M15 (±1), captura expressiva, liquidez com 3+ toques, topo/fundo válido, FVG na perna da quebra,
+  vela da quebra a favor (+1 cada).

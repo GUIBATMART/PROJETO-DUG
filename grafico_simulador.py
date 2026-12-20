@@ -71,7 +71,11 @@ def _fragmento(_mtime):
     importa = f"@import url('{fonte.group(1)}');" if fonte else ""
 
     # so dados reais: saem "Novos dados de exemplo" e "Importar CSV do MT5"; entra "Atualizar dados reais"
-    css = _escopo_css(css) + "\n#lps{border-radius:8px;overflow:clip}\n#lps label.file,#lps #gen{display:none}"
+    css = _escopo_css(css) + "\n#lps{border-radius:8px;overflow:clip}\n#lps label.file,#lps #gen{display:none}" + (
+        # barra do replay: nunca some; no celular ganha uma linha inteira embaixo do botao
+        "\n#lps .grow{flex-wrap:wrap}#lps #slider{flex:1 1 140px;min-width:140px}"
+        "#lps #now{-webkit-user-select:none;user-select:none}"
+        "@media(max-width:600px){#lps #slider{flex:1 1 100%;order:3;height:28px}#lps #now{order:2}}")
     corpo = _troca(corpo, '<label class="file">', '<button id="real">Atualizar dados reais</button><label class="file">')
     # cores do canvas e tema ficam no quadro, nao no <html> do Streamlit
     js = _troca(js, "document.body.appendChild(probe)", "document.getElementById('lps').appendChild(probe)")

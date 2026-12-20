@@ -132,6 +132,18 @@ aparece marcado não muda depois (sem repintura).
 - **Topo/Fundo expressivo:** swing que domina uma janela maior (`MajorLeft` / `MajorRight`, padrão 20/8 velas). Só é marcado depois que as velas da direita fecham.
 - Um nível que fica `MaxAgeBars` velas sem novo toque **expira**.
 
+#### Modelo de POI "estrutura 1-2-3" (opção, v0.5)
+
+Regras enviadas pelo Cleverson em 20/12/2026 (detalhes em `docs/ESPECIFICACAO_METODOLOGIA.md`, seção 12).
+Liga com `InpPoiModel = Estrutura 1-2-3` no MT5 ou "Modelo de POI" no simulador. Depois da captura no M15,
+no M1/M2/M5 (compra; venda é o espelho):
+
+1. topo 1 → fundo 2 → topo 3 acima do 1;
+2. a correção passa do fundo 2 (o pavio basta);
+3. uma vela **fecha** acima do topo 3;
+4. POI = caixa do topo 3 até a mínima da correção; X amarelo no primeiro toque; stop além da mínima;
+5. invalida se uma vela fechar além da caixa; dois padrões da mesma direção não se encavalam.
+
 #### Etapa 2 — Captura de liquidez
 
 Quando uma vela fechada ultrapassa um nível ativo (EQH/EQL ou expressivo):
@@ -193,6 +205,9 @@ Nota: **A+** ≥ 5, **A** ≥ 3, **B** abaixo. `MinScoreAlert` filtra os alertas
 | Captura → CHoCH / CHoCH → BOS | 36 / 48 velas M5 | |
 | Bloco | última vela contrária | ou grupo de velas contrárias |
 | Expiração do POI | 360 min | |
+| Modelo de POI (`InpPoiModel`) | CHoCH + BOS | ou **estrutura 1-2-3** (Cleverson) |
+| 1-2-3: tempo gráfico (`InpTF123`) | M1 | M1, M2 ou M5 |
+| 1-2-3: janela (`InpMax123Bars`) | 120 velas | da captura até a quebra do 3 |
 
 ### Alertas
 

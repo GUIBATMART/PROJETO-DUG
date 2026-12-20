@@ -121,6 +121,13 @@ enum ENUM_OB_MODE
    OB_CANDLE_GROUP = 1  // Grupo de velas contrarias seguidas
   };
 
+//--- Como o POI e encontrado depois da captura
+enum ENUM_POI_MODEL
+  {
+   POI_MODEL_CHOCH_BOS = 0, // CHoCH + BOS e ultima vela contraria (apostila)
+   POI_MODEL_123       = 1  // Estrutura 1-2-3 (Cleverson): captura do 2, quebra do 3
+  };
+
 enum ENUM_SETUP_STATE
   {
    SETUP_ARMED   = 0, // POI valido, aguardando retorno
@@ -132,6 +139,10 @@ enum ENUM_SETUP_STATE
 struct SSetup
   {
    int              dir;            // +1 compra, -1 venda
+   int              model;          // ENUM_POI_MODEL
+   //--- pontos 1, 2 e 3 (so no modelo 1-2-3)
+   datetime         p1Time, p2Time, p3Time;
+   double           p1, p2, p3;
    //--- liquidez/captura (TF de contexto)
    datetime         captureTime;
    double           liqLevel;

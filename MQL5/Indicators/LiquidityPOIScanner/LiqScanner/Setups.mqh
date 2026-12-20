@@ -65,6 +65,7 @@ public:
    double            ExpressiveAtr;      // profundidade minima da captura expressiva (x ATR contexto)
    bool              RequirePremium;     // POI precisa estar acima/abaixo dos 50% da impulsao
    bool              OnlyValid;          // so setups apos captura de topo/fundo valido
+   int               Max123Bars;         // (TF do 1-2-3) captura -> quebra do 3
 
    SSetup            Setups[];
    int               SetupCount;
@@ -75,6 +76,11 @@ public:
                          const MqlRates &rs[], const int ns, const int secS,
                          const CStructureEngine &ss,
                          const MqlRates &re[], const int ne, const int secE);
+   void              Run123(const MqlRates &rc[], const int nc, const int secC,
+                            const CLiquidityEngine &liq, const CStructureEngine &sc,
+                            const MqlRates &rp[], const int np, const int secP,
+                            const CStructureEngine &sp,
+                            const MqlRates &re[], const int ne, const int secE);
   };
 
 //+------------------------------------------------------------------+
@@ -90,6 +96,7 @@ CSetupEngine::CSetupEngine(void)
    ExpressiveAtr     = 0.25;
    RequirePremium    = true;
    OnlyValid         = false;
+   Max123Bars        = 120;
    SetupCount        = 0;
   }
 
@@ -314,6 +321,7 @@ void CSetupEngine::Run(const MqlRates &rc[], const int nc, const int secC,
       int i = SetupCount++;
       ArrayResize(Setups, SetupCount, 64);
       Setups[i].dir            = dir;
+      Setups[i].model          = POI_MODEL_CHOCH_BOS;
       Setups[i].captureTime    = tc;
       Setups[i].liqLevel       = liq.Events[ev].level;
       Setups[i].sweepExtreme   = ext;
@@ -339,6 +347,240 @@ void CSetupEngine::Run(const MqlRates &rc[], const int nc, const int secC,
       Setups[i].endTime        = endT;
       Setups[i].touchTime      = touchT;
       Setups[i].score          = score;
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Estrutura do POI 1-2-3 (Cleverson, 20/12/2026)                   |
+//| Compra (venda e o espelho), depois da captura de um fundo:       |
+//|  topo 1 -> fundo 2 -> topo 3 (acima do 1)                        |
+//|  -> a correcao passa do fundo 2 (pavio basta)                    |
+//|  -> uma vela FECHA acima do topo 3                               |
+//|  -> POI = do topo 3 ate a minima da correcao                     |
+//| Entrada no primeiro toque no topo da caixa; stop alem da minima. |
+//| rp/sp = TF do padrao (M1, M2 ou M5), re = TF de entrada.         |
+//+------------------------------------------------------------------+
+void CSetupEngine::Run123(const MqlRates &rc[], const int nc, const int secC,
+                          const CLiquidityEngine &liq, const CStructureEngine &sc,
+                          const MqlRates &rp[], const int np, const int secP,
+                          const CStructureEngine &sp,
+                          const MqlRates &re[], const int ne, const int secE)
+  {
+   SetupCount = 0;
+   ArrayResize(Setups, 0, 64);
+   if(nc < 20 || np < 20)
+      return;
+
+   double atrC[];
+   LiqComputeATR(rc, nc, 14, atrC);
+
+   int usedTop[];                      // topo/fundo 3 ja usado (indice da vela * dir)
+   int usedCount = 0;
+   int lastBuyEnd = -1, lastSellEnd = -1;   // padroes da mesma direcao nao se encavalam
+
+   for(int ev = 0; ev < liq.EventCount; ev++)
+     {
+      ENUM_LIQ_EVENT et = liq.Events[ev].type;
+      if(et != LIQ_EV_SWEPT && et != LIQ_EV_BROKEN)
+         continue;
+      if(OnlyValid && !liq.Events[ev].valid)
+         continue;
+
+      int      dir = liq.Events[ev].isHigh ? -1 : +1;
+      datetime tc  = liq.Events[ev].time;
+      if(tc < rp[0].time)
+         continue;
+      int i0 = LiqFindIdx(rp, np, tc);
+      if(i0 >= np)
+         continue;
+      int iEnd = MathMin(np - 1, i0 + Max123Bars);
+
+      //--- swings do TF do padrao dentro da janela (o zigzag alterna topo/fundo)
+      int first = -1, last = -1;
+      for(int w = 0; w < sp.SwingCount; w++)
+        {
+         if(sp.Swings[w].idx < i0)
+            continue;
+         if(sp.Swings[w].idx > iEnd)
+            break;
+         if(first < 0)
+            first = w;
+         last = w;
+        }
+      if(first < 0)
+         continue;
+
+      bool found = false;
+      int  sA = -1, sB = -1, sC = -1, mIdx = -1, swIdx = -1, jb = -1;
+      for(int a = first; a + 2 <= last && !found; a++)
+        {
+         bool wantHigh = (dir > 0);       // compra: 1 e 3 sao topos
+         if(sp.Swings[a].isHigh != wantHigh || sp.Swings[a + 1].isHigh == wantHigh ||
+            sp.Swings[a + 2].isHigh != wantHigh)
+            continue;
+         if(sp.Swings[a].idx <= (dir > 0 ? lastBuyEnd : lastSellEnd))
+            continue;                    // comeca depois da quebra do padrao anterior
+         double v1 = sp.Swings[a].price, v2 = sp.Swings[a + 1].price, v3 = sp.Swings[a + 2].price;
+         if(dir > 0 ? !(v3 > v1) : !(v3 < v1))
+            continue;                    // 3 precisa passar do 1
+         int c = sp.Swings[a + 2].idx;
+         int m = c, swept = -1;
+         for(int j = c + 1; j <= iEnd; j++)
+           {
+            if(dir > 0 ? (rp[j].low < rp[m].low) : (rp[j].high > rp[m].high))
+               m = j;
+            if(swept < 0 && (dir > 0 ? (rp[j].low < v2) : (rp[j].high > v2)))
+               swept = j;
+            if(dir > 0 ? (rp[j].close > v3) : (rp[j].close < v3))
+              {
+               if(swept >= 0 && sp.Swings[a + 2].confirmIdx <= j)
+                 {
+                  bool dup = false;
+                  for(int u = 0; u < usedCount; u++)
+                     if(usedTop[u] == c * dir)
+                        dup = true;
+                  if(!dup)
+                    {
+                     found = true;
+                     sA = a; sB = a + 1; sC = a + 2; mIdx = m; swIdx = swept; jb = j;
+                    }
+                 }
+               break;                     // quebrou o 3 (com ou sem captura do 2)
+              }
+           }
+        }
+      if(!found)
+         continue;
+      ArrayResize(usedTop, usedCount + 1, 64);
+      usedTop[usedCount++] = sp.Swings[sC].idx * dir;
+      if(dir > 0)
+         lastBuyEnd = jb;
+      else
+         lastSellEnd = jb;
+
+      double proximal = sp.Swings[sC].price;
+      double distal   = (dir > 0) ? rp[mIdx].low : rp[mIdx].high;
+
+      //--- ineficiencia (FVG) na perna que quebrou o 3
+      bool fvg = false;
+      for(int k = mIdx + 1; k < jb && k + 1 < np; k++)
+        {
+         if((dir < 0 && rp[k + 1].high < rp[k - 1].low) ||
+            (dir > 0 && rp[k + 1].low > rp[k - 1].high))
+           {
+            fvg = true;
+            break;
+           }
+        }
+
+      //--- nota
+      int ic = LiqFindIdx(rc, nc, tc);
+      if(ic >= nc)
+         ic = nc - 1;
+      int trendCtx = (ic > 0) ? sc.Trend[ic - 1] : 0;
+      double depth = MathAbs(liq.Events[ev].price - liq.Events[ev].level);
+      bool expressive = (depth >= ExpressiveAtr * atrC[ic]);
+      int score = 0;
+      if(trendCtx == dir)
+         score++;
+      else
+         if(trendCtx == -dir)
+            score--;
+      if(expressive)
+         score++;
+      if(liq.Events[ev].touches >= 3)
+         score++;
+      if(liq.Events[ev].valid)
+         score++;
+      if(fvg)
+         score++;
+      if(dir > 0 ? (rp[jb].close > rp[jb].open) : (rp[jb].close < rp[jb].open))
+         score++;                                      // vela da quebra a favor
+
+      //--- retorno ao POI
+      datetime armed = rp[jb].time + secP;
+      if(armed < tc + secC)
+         armed = tc + secC;
+      datetime expT = armed + ExpiryMinutes * 60;
+      ENUM_SETUP_STATE st = SETUP_ARMED;
+      datetime endT = 0, touchT = 0;
+      if(ne > 0)
+        {
+         for(int j = LiqFindIdx(re, ne, armed); j < ne; j++)
+           {
+            datetime tj = re[j].time;
+            if(tj >= expT)
+              {
+               st = SETUP_EXPIRED;
+               endT = expT;
+               break;
+              }
+            if(dir < 0 ? (re[j].close > distal) : (re[j].close < distal))
+              {
+               st = SETUP_INVALID;                     // fechou alem da caixa
+               endT = tj + secE;
+               break;
+              }
+            if(dir < 0 ? (re[j].high >= proximal) : (re[j].low <= proximal))
+              {
+               st = SETUP_TOUCHED;
+               touchT = tj;
+               endT = tj + secE;
+               break;
+              }
+           }
+        }
+
+      //--- grava (linhas: "captura do 2" no lugar do CHoCH, "quebra do 3" no lugar do BOS)
+      int i = SetupCount++;
+      ArrayResize(Setups, SetupCount, 64);
+      Setups[i].dir            = dir;
+      Setups[i].model          = POI_MODEL_123;
+      Setups[i].p1Time         = rp[sp.Swings[sA].idx].time;
+      Setups[i].p1             = sp.Swings[sA].price;
+      Setups[i].p2Time         = rp[sp.Swings[sB].idx].time;
+      Setups[i].p2             = sp.Swings[sB].price;
+      Setups[i].p3Time         = rp[sp.Swings[sC].idx].time;
+      Setups[i].p3             = sp.Swings[sC].price;
+      Setups[i].captureTime    = tc;
+      Setups[i].liqLevel       = liq.Events[ev].level;
+      Setups[i].sweepExtreme   = distal;
+      Setups[i].liqTouches     = liq.Events[ev].touches;
+      Setups[i].liqMajor       = liq.Events[ev].major;
+      Setups[i].liqValid       = liq.Events[ev].valid;
+      Setups[i].expressive     = expressive;
+      Setups[i].trendCtx       = trendCtx;
+      Setups[i].chochTier      = 1;
+      Setups[i].chochLevel     = sp.Swings[sB].price;
+      Setups[i].chochLevelTime = rp[sp.Swings[sB].idx].time;
+      Setups[i].chochTime      = rp[swIdx].time;
+      Setups[i].bosTier        = 1;
+      Setups[i].bosLevel       = sp.Swings[sC].price;
+      Setups[i].bosLevelTime   = rp[sp.Swings[sC].idx].time;
+      Setups[i].bosTime        = rp[jb].time;
+      Setups[i].obTime         = rp[sp.Swings[sC].idx].time;
+      Setups[i].proximal       = proximal;
+      Setups[i].distal         = distal;
+      Setups[i].fvg            = fvg;
+      Setups[i].armedTime      = armed;
+      Setups[i].state          = st;
+      Setups[i].endTime        = endT;
+      Setups[i].touchTime      = touchT;
+      Setups[i].score          = score;
+     }
+
+   //--- em ordem de armacao (os alertas e o desenho dos mais recentes dependem disso)
+   for(int x = 1; x < SetupCount; x++)
+     {
+      SSetup tmp;
+      tmp = Setups[x];
+      int y = x - 1;
+      while(y >= 0 && Setups[y].armedTime > tmp.armedTime)
+        {
+         Setups[y + 1] = Setups[y];
+         y--;
+        }
+      Setups[y + 1] = tmp;
      }
   }
 

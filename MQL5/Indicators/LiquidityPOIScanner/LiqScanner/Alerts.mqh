@@ -98,7 +98,7 @@ string LiqSetupText(const SSetup &su, const string sym, const bool touched)
   {
    bool sell = (su.dir < 0);
    string txt = sym + " | " + (sell ? "VENDA" : "COMPRA") + " | ";
-   txt += touched ? "RETORNO AO POI" : "POI armado (CHoCH+BOS)";
+   txt += touched ? "RETORNO AO POI" : (su.model == POI_MODEL_123 ? "POI armado (1-2-3)" : "POI armado (CHoCH+BOS)");
    txt += " " + DoubleToString(MathMin(su.proximal, su.distal), _Digits) + "-" +
           DoubleToString(MathMax(su.proximal, su.distal), _Digits);
    txt += " | nota " + LiqGrade(su.score) + " (" + IntegerToString(su.score) + ")";

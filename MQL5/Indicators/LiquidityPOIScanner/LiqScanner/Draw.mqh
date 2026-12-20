@@ -207,6 +207,33 @@ void LiqDrawSetups(const string prefix, const CSetupEngine &se, const SSetupDraw
       string id   = prefix + "su_" + IntegerToString(i) + "_";
       color  col  = ended ? st.colEnded : (sell ? st.colSell : st.colBuy);
 
+      //--- 1-2-3: linhas da captura do 2 e da quebra do 3 + numeros
+      if(st.showStructure && se.Setups[i].model == POI_MODEL_123)
+        {
+         LiqDrawBreakLine(id + "ch", se.Setups[i].chochLevelTime, se.Setups[i].chochTime,
+                          se.Setups[i].chochLevel, "captura do 2", st.colStructure, st.fontSize, sell);
+         LiqDrawBreakLine(id + "bo", se.Setups[i].bosLevelTime, se.Setups[i].bosTime,
+                          se.Setups[i].bosLevel, "quebra do 3", st.colStructure, st.fontSize, !sell);
+         datetime pt[3];
+         double   pp[3];
+         pt[0] = se.Setups[i].p1Time; pp[0] = se.Setups[i].p1;
+         pt[1] = se.Setups[i].p2Time; pp[1] = se.Setups[i].p2;
+         pt[2] = se.Setups[i].p3Time; pp[2] = se.Setups[i].p3;
+         for(int k = 0; k < 3; k++)
+           {
+            string nn = id + "n" + IntegerToString(k + 1);
+            if(ObjectCreate(0, nn, OBJ_TEXT, 0, pt[k], pp[k]))
+              {
+               bool topo = ((k != 1) == !sell);         // compra: 1 e 3 sao topos
+               LiqObjCommon(nn, clrRoyalBlue, false);
+               ObjectSetString(0, nn, OBJPROP_TEXT, IntegerToString(k + 1));
+               ObjectSetString(0, nn, OBJPROP_FONT, "Arial Bold");
+               ObjectSetInteger(0, nn, OBJPROP_FONTSIZE, st.fontSize + 2);
+               ObjectSetInteger(0, nn, OBJPROP_ANCHOR, topo ? ANCHOR_LOWER : ANCHOR_UPPER);
+              }
+           }
+        }
+      else
       //--- CHoCH e BOS
       if(st.showStructure)
         {

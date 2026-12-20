@@ -14,7 +14,7 @@
 //| Usa somente velas fechadas -> sinais nao repintam.               |
 //+------------------------------------------------------------------+
 #property copyright   "Projeto Scanner de Liquidez e POI"
-#property version     "0.40"
+#property version     "0.50"
 #property description "Liquidez -> captura -> CHoCH + BOS -> POI -> retorno ao POI (X amarelo)."
 #property description "Etapas 1-5. Sem execucao automatica."
 #property indicator_chart_window
@@ -63,6 +63,11 @@ input int                 InpMaxAgeBars       = 600;          // Expira nivel se
 input group "=== Captura de liquidez ==="
 input double              InpSweepBufferPts   = 0;            // Ultrapassar o nivel em mais de N pontos
 input double              InpExpressiveAtr    = 0.25;         // Captura expressiva: profundidade >= ATR x
+
+input group "=== Modelo de POI ==="
+input ENUM_POI_MODEL      InpPoiModel         = POI_MODEL_CHOCH_BOS; // CHoCH + BOS (apostila) ou estrutura 1-2-3 (Cleverson)
+input ENUM_TIMEFRAMES     InpTF123            = PERIOD_M1;    // 1-2-3: tempo grafico do padrao (M1, M2 ou M5)
+input int                 InpMax123Bars       = 120;          // 1-2-3: max. velas da captura ate a quebra do 3
 
 input group "=== CHoCH + BOS e POI ==="
 input bool                InpRequireChoch     = true;         // 1a quebra apos a captura precisa ser CHoCH
@@ -120,11 +125,12 @@ input string              InpPrefix           = "LPS_";       // Prefixo dos obj
 CLiquidityEngine g_liq;
 CStructureEngine g_strC;   // estrutura do contexto (tendencia + swings da liquidez)
 CStructureEngine g_strS;   // estrutura do TF de setup
+CStructureEngine g_strP;   // estrutura do TF do padrao 1-2-3
 CSetupEngine     g_setups;
 SLiqDrawStyle    g_style;
 SSetupDrawStyle  g_sstyle;
 SLiqNotify       g_notify;
-ENUM_TIMEFRAMES  g_tfC, g_tfS, g_tfE;
+ENUM_TIMEFRAMES  g_tfC, g_tfS, g_tfE, g_tfP;
 datetime         g_lastScanBar = 0;
 datetime         g_watermark   = 0;     // alertas so para eventos conhecidos apos isso
 bool             g_alertArmed  = false;
@@ -141,6 +147,9 @@ int OnInit()
    g_tfC = ResolveTF(InpTF);
    g_tfS = ResolveTF(InpSetupTF);
    g_tfE = ResolveTF(InpEntryTF);
+   g_tfP = ResolveTF(InpTF123);
+   if(PeriodSeconds(g_tfP) < PeriodSeconds(g_tfE))
+      g_tfP = g_tfE;                       // o padrao nao pode ser menor que o TF de entrada
    if(PeriodSeconds(g_tfS) > PeriodSeconds(g_tfC) || PeriodSeconds(g_tfE) > PeriodSeconds(g_tfS))
       Print("Aviso: use timeframes decrescentes (contexto >= setup >= entrada).");
 
@@ -175,6 +184,7 @@ int OnInit()
    g_setups.ExpressiveAtr     = MathMax(0.0, InpExpressiveAtr);
    g_setups.RequirePremium    = InpRequirePremium;
    g_setups.OnlyValid         = InpOnlyValidSetups;
+   g_setups.Max123Bars        = MathMax(10, InpMax123Bars);
 
    //--- visual
    g_style.showEqual   = InpShowEqual;
@@ -287,8 +297,23 @@ bool Scan()
    g_liq.Run(rc, nc, g_strC);
 
    //--- Etapas 3-5 (setup + entrada)
-   g_strS.Run(rs, ns);
-   g_setups.Run(rc, nc, secC, g_liq, g_strC, rs, ns, secS, g_strS, re, ne, secE);
+   if(InpPoiModel == POI_MODEL_123)
+     {
+      int secP = PeriodSeconds(g_tfP);
+      MqlRates rp[];
+      ArraySetAsSeries(rp, false);
+      int wantP = (int)MathMin(60000.0, (double)InpLookbackSetup * secS / MathMax(secP, 1));
+      int np = CopyRates(_Symbol, g_tfP, 1, MathMax(wantP, 100), rp);
+      if(np < 100)
+         return(false);
+      g_strP.Run(rp, np);
+      g_setups.Run123(rc, nc, secC, g_liq, g_strC, rp, np, secP, g_strP, re, ne, secE);
+     }
+   else
+     {
+      g_strS.Run(rs, ns);
+      g_setups.Run(rc, nc, secC, g_liq, g_strC, rs, ns, secS, g_strS, re, ne, secE);
+     }
 
    //--- desenho
    datetime nowT = re[ne - 1].time + secE;
@@ -379,7 +404,7 @@ void DrawPanel()
    if(nT > 0)
       tr = (g_strC.Trend[nT - 1] > 0) ? "ALTA" : ((g_strC.Trend[nT - 1] < 0) ? "BAIXA" : "indefinida");
 
-   string txt = "Scanner de Liquidez e POI v0.4  [" + _Symbol + " " + LiqTfName(g_tfC) + "/" +
+   string txt = "Scanner de Liquidez e POI v0.5 (" + (InpPoiModel == POI_MODEL_123 ? "1-2-3 " + LiqTfName(g_tfP) : "CHoCH+BOS") + ")  [" + _Symbol + " " + LiqTfName(g_tfC) + "/" +
                 LiqTfName(g_tfS) + "/" + LiqTfName(g_tfE) + "]\n";
    txt += "Tendencia " + LiqTfName(g_tfC) + ": " + tr + "\n";
    txt += "Topos validos (acima): " + IntegerToString(vh) + " | Fundos validos (abaixo): " + IntegerToString(vl) + "\n";

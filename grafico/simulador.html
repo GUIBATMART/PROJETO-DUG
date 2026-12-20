@@ -114,11 +114,15 @@ const P={swingMode:'q',swingL:3,swingR:3,majorL:20,majorR:8,tolMode:'atr',tolAtr
  minGap:3,maxGap:150,minTouch:2,maxAge:600,sweepBuf:0,
  validOn:true,validOnlyBos:false,onlyValid:false,showValid:true,alertValid:true,alertValidSweep:true,
  requireChoch:true,poiSrc:'bos',obMode:'last',obLook:3,capToChoch:36,chochToBos:48,expiry:360,exprAtr:0.25,premium:true,
- showHistory:true,alertArmed:false,alertSweep:false};
+ showHistory:true,alertArmed:false,alertSweep:false,
+ poiModel:'ob',n123Tf:'60',n123Win:120};
 const FIELDS=[
  ['validOn','Marcar topo/fundo válido (N)','chk'],
  ['validOnlyBos','Válido só a favor da tendência','chk'],
  ['onlyValid','Setups só após captura de válido','chk'],
+ ['poiModel','Modelo de POI','sel',[['ob','CHoCH + BOS (última vela)'],['n123','Estrutura 1-2-3']]],
+ ['n123Tf','1-2-3: tempo gráfico','sel',[['60','M1'],['120','M2'],['300','M5']]],
+ ['n123Win','1-2-3: procurar até (velas)','num',1],
  ['tolAtr','Tolerância EQH/EQL (× ATR)','num',0.01],
  ['swingMode','Swings','sel',[['q','qualidade (p489)'],['f','fractal 3/3']]],
  ['majorL','Topo forte: velas à esquerda','num',1],
@@ -277,6 +281,59 @@ function setups(rc,secC,liq,sc,rs,secS,ss,re,secE){
    obTime:rs[obFirst].t,proximal,distal,fvg,armed,state:st,endT,touchT,score,res})}
  return out}
 
+// ===================== Estrutura do POI 1-2-3 (Cleverson, 20/12/2026) =====================
+// Compra (venda é o espelho), depois da captura de um fundo M15:
+//  topo 1 → fundo 2 → topo 3 (acima do 1) → a correção passa do fundo 2 (pavio basta)
+//  → uma vela FECHA acima do topo 3 → POI = do topo 3 até a mínima da correção.
+// Entrada no primeiro toque no topo da caixa; stop além da mínima da correção.
+function setups123(rc,secC,liq,sc,rp,secP,re,secE){
+ const out=[],nc=rc.length,np=rp.length,ne=re.length;if(nc<20||np<20)return out;
+ const atrC=atrOf(rc,14),SW=structure(rp).swings,used=new Set(),fimAnt={'1':-1,'-1':-1};   // padrões da mesma direção não se encavalam
+ for(const e of liq.events){
+  if(e.type!=='swept'&&e.type!=='broken')continue;
+  if(P.onlyValid&&!e.valid)continue;
+  const dir=e.isHigh?-1:1,tc=e.time;if(tc<rp[0].t)continue;
+  const i0=findIdx(rp,tc);if(i0>=np)continue;const iEnd=Math.min(np-1,i0+P.n123Win);
+  const sw=SW.filter(w=>w.idx>=i0&&w.idx<=iEnd);
+  const hv=k=>dir>0?rp[k].h:rp[k].l,lv=k=>dir>0?rp[k].l:rp[k].h;   // hv: lado do 1 e do 3; lv: lado do 2
+  let hit=null;
+  for(let a=0;a+2<sw.length&&!hit;a++){
+   const A=sw[a],B=sw[a+1],C=sw[a+2];
+   if(A.isHigh!==(dir>0)||B.isHigh===A.isHigh||C.isHigh!==A.isHigh||A.idx<=fimAnt[dir])continue;
+   if(dir>0?!(hv(C.idx)>hv(A.idx)):!(hv(C.idx)<hv(A.idx)))continue;   // 3 além do 1
+   const n2=lv(B.idx),n3=hv(C.idx);let m=C.idx,swept=-1;
+   for(let j=C.idx+1;j<=iEnd;j++){
+    if(dir>0?rp[j].l<rp[m].l:rp[j].h>rp[m].h)m=j;
+    if(swept<0&&(dir>0?rp[j].l<n2:rp[j].h>n2))swept=j;
+    if(dir>0?rp[j].c>n3:rp[j].c<n3){                                   // quebrou o 3
+     if(swept>=0&&C.conf<=j&&!used.has(dir+':'+C.idx))hit={A,B,C,m,swept,jb:j};
+     break}}}
+  if(!hit)continue;
+  const {A,B,C,m,swept,jb}=hit;used.add(dir+':'+C.idx);fimAnt[dir]=jb;
+  const proximal=hv(C.idx),distal=lv(m),ext=distal;
+  let fvg=false;for(let k=m+1;k<jb&&k+1<np;k++)if((dir<0&&rp[k+1].h<rp[k-1].l)||(dir>0&&rp[k+1].l>rp[k-1].h)){fvg=true;break}
+  let ic=findIdx(rc,tc);if(ic>=nc)ic=nc-1;
+  const trendCtx=ic>0?sc.trend[ic-1]:0,expressive=Math.abs(e.price-e.level)>=P.exprAtr*atrC[ic];
+  let score=0;if(trendCtx===dir)score++;else if(trendCtx===-dir)score--;
+  if(expressive)score++;if(e.touches>=3)score++;if(e.valid)score++;if(fvg)score++;
+  if(dir>0?rp[jb].c>rp[jb].o:rp[jb].c<rp[jb].o)score++;                 // vela da quebra a favor
+  let armed=rp[jb].t+secP;if(armed<tc+secC)armed=tc+secC;
+  const expT=armed+P.expiry*60;let st='armed',endT=0,touchT=0,j0=-1;
+  for(let j=findIdx(re,armed);j<ne;j++){const tj=re[j].t;
+   if(tj>=expT){st='expired';endT=expT;break}
+   if(dir<0?re[j].c>distal:re[j].c<distal){st='invalid';endT=tj+secE;break}
+   if(dir<0?re[j].h>=proximal:re[j].l<=proximal){st='touched';touchT=tj;endT=tj+secE;j0=j;break}}
+  let res=null;
+  if(j0>=0){const risk=Math.abs(ext-proximal),tgt=proximal+dir*2*risk;
+   for(let j=j0;j<ne;j++){const hitS=dir<0?re[j].h>=ext:re[j].l<=ext,hitT=j>j0&&(dir<0?re[j].l<=tgt:re[j].h>=tgt);
+    if(hitS){res={win:false,t:re[j].t+secE};break}if(hitT){res={win:true,t:re[j].t+secE};break}}}
+  out.push({model:'n123',dir,captureTime:tc,liqLevel:e.level,liqTouches:e.touches,liqMajor:e.major,liqValid:e.valid,ext,expressive,trendCtx,
+   pts:[[rp[A.idx].t,hv(A.idx),'1'],[rp[B.idx].t,lv(B.idx),'2'],[rp[C.idx].t,hv(C.idx),'3']],
+   lvl2:lv(B.idx),t2:rp[B.idx].t,sweepT:rp[swept].t,lvl3:hv(C.idx),t3:rp[C.idx].t,
+   bosTime:rp[jb].t,obTime:rp[C.idx].t,proximal,distal,fvg,armed,state:st,endT,touchT,score,res})}
+ out.sort((a,b)=>a.armed-b.armed);
+ return out}
+
 // ===================== dados =====================
 function agg(base,sec){const o=[];let cur=null;
  for(const b of base){const t=Math.floor(b.t/sec)*sec;
@@ -313,17 +370,19 @@ const SEC={60:'M1',300:'M5',900:'M15'};
 function load(base,label){
  const d=Math.max(60,base.length>2?[...Array(Math.min(50,base.length-1)).keys()].map(i=>base[i+1].t-base[i].t).sort((a,b)=>a-b)[0]:60);
  const secE=d<=60?60:d<=300?300:900,re=agg(base,secE),rs=agg(base,Math.max(300,secE)),rc=agg(base,900);
- D={re,rs,rc,secE,secS:Math.max(300,secE),secC:900,label};
+ D={re,rs,rc,secE,secS:Math.max(300,secE),secC:900,label,base};
  $('msg').textContent=label+(secE>60?' — o arquivo não é M1: o retorno ao POI usa '+SEC[secE]+'.':'');
  nowIdx=re.length-1;$('slider').max=re.length-1;$('slider').value=nowIdx;
  compute();view.right=series().length-1;sel=-1;draw();panel()}
 function compute(){
  const t0=performance.now();
  D.sc=structure(D.rc);D.liq=liquidity(D.rc,D.sc);D.ss=structure(D.rs);
- D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
+ if(P.poiModel==='n123'){const sp=Math.max(+P.n123Tf,D.secE);D.secP=sp;D.rp=sp===D.secE?D.re:sp===D.secS?D.rs:agg(D.base,sp);
+  D.setups=setups123(D.rc,D.secC,D.liq,D.sc,D.rp,sp,D.re,D.secE)}
+ else D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
  D.alerts=[];
  for(const s of D.setups){const side=s.dir<0?'VENDA':'COMPRA',z=fmt(Math.min(s.proximal,s.distal))+'–'+fmt(Math.max(s.proximal,s.distal));
-  D.alerts.push({k:s.armed,s,type:'armed',txt:side+' | POI armado (CHoCH+BOS) '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
+  D.alerts.push({k:s.armed,s,type:'armed',txt:side+' | POI armado ('+(s.model==='n123'?'1-2-3 '+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
   if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
  for(const e of D.liq.events){const lv=(e.isHigh?'topo':'fundo');
   if(e.type==='valid')D.alerts.push({k:e.time+D.secC,type:'valid',txt:(e.isHigh?'Topo':'Fundo')+' de liquidez M15 VÁLIDO formado em '+fmt(e.level)});
@@ -384,8 +443,15 @@ function draw(){
   ctx.fillStyle=ctx.strokeStyle;ctx.font='600 12px "Hanken Grotesk",sans-serif';
   ctx.fillText('POI '+(s.dir<0?'VENDA':'COMPRA')+' '+grade(s.score)+' ('+s.score+')'+(state==='invalid'?' · invalidado':state==='expired'?' · expirado':''),x1+3,s.dir<0?yA-4:yB+13);
   ctx.font='12px "Hanken Grotesk",sans-serif';
+  if(s.model==='n123'){
+   brkLine(XT(s.t2),XT(s.sweepT),Y(s.lvl2),'captura do 2',C.ink,s.dir<0);
+   brkLine(XT(s.t3),XT(s.bosTime),Y(s.lvl3),'quebra do 3',C.ink,s.dir<0);
+   ctx.font='700 13px "Hanken Grotesk",sans-serif';ctx.fillStyle='#4a8cff';ctx.textAlign='center';
+   s.pts.forEach(([t,p,lab],k)=>{const alto=(k!==1)===(s.dir>0);ctx.fillText(lab,XT(t),Y(p)+(alto?-7:16))});
+   ctx.textAlign='start';ctx.font='12px "Hanken Grotesk",sans-serif'}
+  else{
   brkLine(XT(s.chochLevelTime),XT(s.chochTime),Y(s.chochLevel),'CHoCH'+(s.chochTier===2?' (corpo)':''),C.ink,s.dir<0);
-  brkLine(XT(s.bosLevelTime),XT(s.bosTime),Y(s.bosLevel),'BOS'+(s.bosTier===2?' (corpo)':''),C.ink,s.dir<0);
+  brkLine(XT(s.bosLevelTime),XT(s.bosTime),Y(s.bosLevel),'BOS'+(s.bosTier===2?' (corpo)':''),C.ink,s.dir<0)}
   if(state==='touched')xs.push([XT(s.touchT),Y(s.proximal)]);
 });
  // velas
