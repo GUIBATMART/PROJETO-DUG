@@ -52,10 +52,22 @@ h2{font-size:16px;font-weight:600;margin:0 0 8px}
 .tag.x{background:var(--yel);color:#111}
 .sell{color:var(--hi)}.buy{color:var(--lo)}
 #alerts li{grid-template-columns:auto 1fr}
-.params{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:6px 10px;align-items:center;font-size:14px}
+.params{display:grid;grid-template-columns:minmax(0,1fr) 122px;gap:6px 10px;align-items:center;font-size:14px}
 .params input,.params select{width:100%;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 6px}
 .params input[type=checkbox]{width:20px;height:20px;min-height:0;justify-self:end}
+.params select{-webkit-appearance:none;appearance:none;font-size:15px;padding:0 22px 0 8px;background-repeat:no-repeat;background-position:right 7px center;background-size:11px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E")}
 .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 4px}
+.presets button{display:flex;align-items:center;justify-content:center;min-height:36px;font-size:13px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;cursor:pointer;padding:0 4px;text-align:center}
+.presets button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+#perfilInfo{font-size:12px;color:var(--mute);margin:0 0 6px}
+.pg{border-top:1px solid var(--line)}
+.pg summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center}
+.pg summary::-webkit-details-marker{display:none}
+.pg summary::after{content:"+";font-weight:400;font-size:18px;color:var(--mute)}
+.pg[open] summary::after{content:"−"}
+.pg .params{padding:0 0 12px}
+#resetP{display:flex;align-items:center;justify-content:center;margin-top:8px;min-height:36px;width:100%;font-size:13px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer;text-align:center}
 #msg{font-size:13px;color:var(--mute);padding:6px 20px}
 </style>
 </head>
@@ -102,8 +114,11 @@ h2{font-size:16px;font-weight:600;margin:0 0 8px}
     </section>
     <section>
       <h2>Parâmetros</h2>
-      <div class="params" id="params"></div>
-      <p class="note">Mesmos padrões do indicador v0.3. Mudou, recalcula na hora.</p>
+      <div class="presets" id="presets"></div>
+      <p id="perfilInfo"></p>
+      <div id="params"></div>
+      <button id="resetP">Voltar ao padrão</button>
+      <p class="note">Padrão = mesmos valores do indicador v0.5 do MT5. Mudou, recalcula na hora.</p>
     </section>
   </aside>
 </main>
@@ -121,11 +136,11 @@ const FIELDS=[
  ['validOn','Marcar topo/fundo válido (N)','chk'],
  ['validOnlyBos','Válido só a favor da tendência','chk'],
  ['onlyValid','Setups só após captura de válido','chk'],
- ['poiModel','Modelo de POI','sel',[['ob','CHoCH + BOS (última vela)'],['n123','Estrutura 1-2-3']]],
+ ['poiModel','Modelo de POI','sel',[['ob','CHoCH+BOS'],['n123','1-2-3']]],
  ['n123Tf','1-2-3: tempo gráfico','sel',[['60','M1'],['120','M2'],['300','M5']]],
  ['n123Win','1-2-3: procurar até (velas)','num',1],
  ['tolAtr','Tolerância EQH/EQL (× ATR)','num',0.01],
- ['swingMode','Swings','sel',[['q','qualidade (p489)'],['f','fractal 3/3']]],
+ ['swingMode','Swings','sel',[['q','qualidade'],['f','fractal 3/3']]],
  ['majorL','Topo forte: velas à esquerda','num',1],
  ['majorR','Topo forte: velas à direita','num',1],
  ['maxAge','Nível expira após (velas M15)','num',10],
@@ -133,7 +148,7 @@ const FIELDS=[
  ['capToChoch','Captura → CHoCH (velas M5)','num',1],
  ['chochToBos','CHoCH → BOS (velas M5)','num',1],
  ['poiSrc','POI a partir do','sel',[['bos','BOS'],['choch','CHoCH']]],
- ['obMode','Bloco','sel',[['last','última vela'],['group','grupo de velas']]],
+ ['obMode','Bloco','sel',[['last','última'],['group','grupo']]],
  ['premium','Exigir premium/discount','chk'],
  ['expiry','POI expira (min)','num',10],
  ['exprAtr','Captura expressiva (× ATR)','num',0.05],
@@ -142,6 +157,24 @@ const FIELDS=[
  ['alertValidSweep','Alertar captura de válido','chk'],
  ['alertArmed','Alertar POI armado','chk'],
  ['alertSweep','Alertar outras capturas','chk']];
+const PADRAO=Object.assign({},P);
+// grupos do painel (os outros comecam fechados)
+const GRUPOS=[
+ ['Alertas',true,['alertValid','alertValidSweep','alertArmed','alertSweep','showHistory']],
+ ['Liquidez M15',false,['validOn','validOnlyBos','onlyValid','tolAtr','swingMode','majorL','majorR','maxAge','exprAtr']],
+ ['Confirmação',false,['requireChoch','capToChoch','chochToBos']],
+ ['POI',false,['poiModel','n123Tf','n123Win','poiSrc','obMode','premium','expiry']]];
+// perfis prontos: mexem so na analise (alertas e exibicao ficam como a pessoa deixou)
+const PERFIS={
+ cons:['Conservador','Menos sinais, mais confirmação: só depois de capturar topo/fundo válido e a favor da tendência.',
+  {onlyValid:true,validOnlyBos:true,majorL:30,majorR:12,capToChoch:24,chochToBos:36,premium:true,expiry:240,exprAtr:0.35}],
+ pad:['Padrão','Os mesmos valores do indicador do MT5.',{}],
+ agr:['Agressivo','Mais sinais, menos filtro: aceita topos/fundos menores e prazos mais longos.',
+  {onlyValid:false,validOnlyBos:false,majorL:12,majorR:5,capToChoch:48,chochToBos:60,premium:false,expiry:480,exprAtr:0.15}]};
+const SO_VISUAL=['showHistory','showValid','alertArmed','alertSweep','alertValid','alertValidSweep'];
+function perfilAtual(){for(const [id,[,,dif]] of Object.entries(PERFIS)){const alvo=Object.assign({},PADRAO,dif);
+  if(Object.keys(PADRAO).every(k=>SO_VISUAL.includes(k)||P[k]===alvo[k]))return id}return null}
+function aplicaPerfil(id){const vis={};for(const k of SO_VISUAL)vis[k]=P[k];Object.assign(P,PADRAO,PERFIS[id][2],vis);buildParams();compute();draw();panel()}
 
 // ===================== utilidades =====================
 function atrOf(r,p){const n=r.length,a=new Float64Array(n);let s=0;const tr=new Float64Array(n);
@@ -492,9 +525,17 @@ function panel(){
  $('alerts').innerHTML=al.map(a=>'<li'+(a.s?' data-i="'+D.setups.indexOf(a.s)+'"':'')+'><span class="d">'+ts(a.k)+'</span><span>'+esc(a.txt)+'</span></li>').join('')||'<li><span></span><span class="d">Sem alertas até aqui.</span></li>'}
 function wantAlert(a){return a.type==='touch'||(a.type==='valid'&&P.alertValid)||(a.type==='vsweep'&&P.alertValidSweep)||(a.type==='armed'&&P.alertArmed)||(a.type==='sweep'&&P.alertSweep)}
 function buildParams(){
- $('params').innerHTML=FIELDS.map(([k,l,t,o])=>'<label for="p_'+k+'">'+l+'</label>'+(t==='num'?'<input id="p_'+k+'" type="number" step="'+o+'" value="'+P[k]+'">':t==='chk'?'<input id="p_'+k+'" type="checkbox"'+(P[k]?' checked':'')+'>':'<select id="p_'+k+'">'+o.map(([v,n])=>'<option value="'+v+'"'+(P[k]===v?' selected':'')+'>'+n+'</option>').join('')+'</select>')).join('');
+ const campo=k=>{const [,l,t,o]=FIELDS.find(f=>f[0]===k);return '<label for="p_'+k+'">'+l+'</label>'+(t==='num'?'<input id="p_'+k+'" type="number" step="'+o+'" value="'+P[k]+'">':t==='chk'?'<input id="p_'+k+'" type="checkbox"'+(P[k]?' checked':'')+'>':'<select id="p_'+k+'">'+o.map(([v,n])=>'<option value="'+v+'"'+(P[k]===v?' selected':'')+'>'+n+'</option>').join('')+'</select>')};
+ const abertos={};document.querySelectorAll('#params details').forEach(d=>abertos[d.dataset.g]=d.open);
+ $('params').innerHTML=GRUPOS.map(([nome,ab,ks])=>'<details class="pg" data-g="'+nome+'"'+((nome in abertos?abertos[nome]:ab)?' open':'')+'><summary>'+nome+'</summary><div class="params">'+ks.map(campo).join('')+'</div></details>').join('');
  for(const [k,,t] of FIELDS)$('p_'+k).addEventListener('change',e=>{const el=e.target;P[k]=t==='num'?Math.max(0,+el.value||0):t==='chk'?el.checked:el.value;
-  if(!['showHistory','showValid','alertArmed','alertSweep','alertValid','alertValidSweep'].includes(k))compute();draw();panel()})}
+  marcaPerfil();if(!SO_VISUAL.includes(k))compute();draw();panel()});
+ marcaPerfil()}
+function marcaPerfil(){const at=perfilAtual();
+ $('presets').innerHTML=Object.entries(PERFIS).map(([id,[n]])=>'<button data-p="'+id+'"'+(id===at?' class="on"':'')+'>'+n+'</button>').join('');
+ $('presets').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>aplicaPerfil(b.dataset.p)));
+ $('perfilInfo').textContent=at?PERFIS[at][1]:'Personalizado: você mudou algum valor.'}
+$('resetP').addEventListener('click',()=>{Object.assign(P,PADRAO);buildParams();compute();draw();panel()});
 
 // ===================== replay =====================
 let toastT=0;
