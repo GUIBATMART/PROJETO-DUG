@@ -92,7 +92,7 @@ def dsa_roda(tipo, pedido, modelo):
         st.error(f"Limite de uso da Groq atingido nas {len(chaves)} chave(s) (plano grátis: tokens por minuto). "
                  "Espere 1 minuto e tente de novo.")
     elif "model_not_found" in msg or "decommissioned" in msg or "does not exist" in msg:
-        st.error(f"O modelo '{modelo}' não está disponível na Groq. Troque MODELO_PADRAO no código.")
+        st.error(f"O modelo '{modelo}' não está disponível na Groq. Troque o GROQ_MODEL nos Secrets do Streamlit.")
     elif "invalid_api_key" in msg or "401" in msg:
         st.error("Chave da Groq inválida. Confira as chaves nos Secrets do Streamlit.")
     else:
