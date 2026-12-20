@@ -75,7 +75,12 @@ def _fragmento(_mtime):
         # barra do replay: nunca some; no celular ganha uma linha inteira embaixo do botao
         "\n#lps .grow{flex-wrap:wrap}#lps #slider{flex:1 1 140px;min-width:140px}"
         "#lps #now{-webkit-user-select:none;user-select:none}"
-        "@media(max-width:600px){#lps #slider{flex:1 1 100%;order:3;height:28px}#lps #now{order:2}}")
+        "@media(max-width:600px){#lps #slider{flex:1 1 100%;order:3;height:28px}#lps #now{order:2}}"
+        # velocidade com a mesma altura e borda dos botoes (o iPhone desenhava o select menor)
+        "#lps #speed{-webkit-appearance:none;appearance:none;box-sizing:border-box;height:40px;min-height:40px;"
+        "padding:0 30px 0 14px;font-size:15px;line-height:38px;background-repeat:no-repeat;background-position:right 10px center;"
+        "background-size:12px;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E\")}"
+        "#lps .bar button,#lps .bar label.file{box-sizing:border-box;height:40px}")
     corpo = _troca(corpo, '<label class="file">', '<button id="real">Atualizar dados reais</button><label class="file">')
     # cores do canvas e tema ficam no quadro, nao no <html> do Streamlit
     # o script original fica dentro de um bloco { }: o "vivo" e ligado logo depois do canvas existir
