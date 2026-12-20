@@ -31,7 +31,8 @@ _CSS_BASE = (
     "#lps-lua svg{width:1.35rem;height:1.35rem}"
     "[data-testid=stChatInput] textarea{font-size:16px!important}"
     # chat do assistente com cara de chat: baloes, letra normal, tabela rolando dentro do balao
-    ".dug-tit{font-size:1.3rem;font-weight:700;line-height:1.3;margin:.2rem 0 .1rem}"
+    ".dug-tit{font-size:1.3rem;font-weight:700;line-height:1.3;margin:0 0 .1rem}"
+    "[data-testid=stMainBlockContainer]:has(.dug-tit){padding-top:3.6rem!important}"
     "[data-testid=stChatMessage]:not(#a):not(#b){background:transparent!important;padding:.15rem 0!important;gap:0;width:100%;justify-content:flex-start!important}"
     "[data-testid=stChatMessage] [data-testid^=stChatMessageAvatar]{display:none}"
     "[data-testid=stChatMessageContent]:not(#a){margin:0 auto 0 0!important;flex:0 1 auto;max-width:85%;min-width:0;padding:.55rem .85rem;border-radius:18px 18px 18px 4px;"

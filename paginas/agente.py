@@ -106,7 +106,7 @@ if pergunta:
         lugar = st.empty()                    # um so elemento: a resposta entra no lugar do "Pensando..."
         with lugar.container(), st.spinner("Pensando..."):
             historico = "\n".join(f"{p}: {t}" for p, t in st.session_state.dsa_chat[-6:])
-            texto = dsa_roda("liquidez", f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}\n\nResponda so a ultima mensagem do usuario, como num chat. Se for so um cumprimento, responda em uma frase curta, sem analise.", modelo)
+            texto = dsa_roda("liquidez", f"Contexto atual:\n{contexto}\n\nConversa:\n{historico}\n\nResponda a ultima mensagem do usuario, como num chat. So se ela for apenas um cumprimento (oi, ola, tudo bem) responda em uma frase. Para perguntas e pedidos, responda de verdade e explique, em paragrafos curtos.", modelo)
         if texto:
             lugar.markdown(texto)
     if texto:
