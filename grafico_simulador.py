@@ -78,6 +78,10 @@ def _fragmento(_mtime):
         "@media(max-width:600px){#lps #slider{flex:1 1 100%;order:3;height:28px}#lps #now{order:2}}")
     corpo = _troca(corpo, '<label class="file">', '<button id="real">Atualizar dados reais</button><label class="file">')
     # cores do canvas e tema ficam no quadro, nao no <html> do Streamlit
+    # o script original fica dentro de um bloco { }: o "vivo" e ligado logo depois do canvas existir
+    js = _troca(js, "const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');",
+                "const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');"
+                "vivo=()=>GERACAO===window.__lpsGeracao&&cv.isConnected;")
     js = _troca(js, "document.body.appendChild(probe)", "document.getElementById('lps').appendChild(probe)")
     js = _troca(js, "mo.observe(document.documentElement,", "mo.observe(document.getElementById('lps'),")
     js = _troca(js, "const root=document.documentElement;", "const root=document.getElementById('lps');")
@@ -115,7 +119,7 @@ def _fragmento(_mtime):
     # O Streamlit filtra o HTML (DOMPurify) e apaga <script> com texto parecido com tag;
     # por isso o JavaScript vai em base64 e e decodificado no navegador.
     js = ("window.__lpsGeracao=(window.__lpsGeracao||0)+1;(()=>{const GERACAO=window.__lpsGeracao;"
-          "const vivo=()=>GERACAO===window.__lpsGeracao&&cv.isConnected;\n" + js + "\n})();")
+          "let vivo=()=>false;\n" + js + "\n})();")
     b64 = base64.b64encode(js.encode("utf-8")).decode("ascii")
     roda = ("(0,eval)(new TextDecoder().decode(Uint8Array.from(atob('" + b64 + "'),c=>c.charCodeAt(0))))")
     return f'<style>{importa}{css}</style><div id="lps">{corpo}</div><script>{roda}</script>'

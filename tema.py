@@ -29,6 +29,7 @@ _CSS_BASE = (
     "background:transparent;cursor:pointer;padding:0}"
     "#lps-lua:hover{background:rgba(128,128,128,.18)}"
     "#lps-lua svg{width:1.35rem;height:1.35rem}"
+    "[data-testid=stChatInput] textarea{font-size:16px!important}"
 )
 
 _CSS_ESCURO = _CSS_BASE + (
@@ -53,7 +54,7 @@ _CSS_CLARO = _CSS_BASE + (
     "[data-testid=stBaseButton-secondary],[data-testid=stExpander] details,[data-testid=stExpander] summary,"
     "[data-testid=stFileUploaderDropzone]{background:" + CLARO + "!important;border-color:#c4c4bf!important}"
     "[data-testid=stChatMessage]{background:#f5f5f3!important}"
-    "[data-testid=stMain] #dug-rodape b:not(#a):not(#c):not(#d){color:#B8831A!important}"
+    "#dug-rodape b:not(#a):not(#b):not(#c):not(#d){color:#B8831A!important}"
     # logo com o texto escuro
     "img.stLogo{content:url('" + _LOGO_CLARO + "')}"
 )
@@ -72,6 +73,10 @@ _JS = """
       var m = d.querySelector("meta[name=theme-color]");
       if(!m){ m = d.createElement("meta"); m.name = "theme-color"; d.head.appendChild(m); }
       m.content = FUNDO[t];
+      // sem zoom na pagina (o grafico tem o zoom proprio); evita o zoom automatico do iPhone no chat
+      var v = d.querySelector("meta[name=viewport]");
+      if(!v){ v = d.createElement("meta"); v.name = "viewport"; d.head.appendChild(v); }
+      v.content = "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover";
     }catch(e){}
   }
   window.lpsTema = function(t){
@@ -129,12 +134,14 @@ _CSS_RODAPE = (
     "#dug-rodape i{display:inline-block;width:1.05rem;height:1.05rem;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}"
     "#dug-rodape i.insta{--ic:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202.2c3.2%200%203.6%200%204.8.1%201.2.1%201.8.2%202.2.4.6.2%201%20.5%201.4.9.4.4.7.8.9%201.4.2.4.4%201%20.4%202.2.1%201.3.1%201.6.1%204.8s0%203.6-.1%204.8c-.1%201.2-.2%201.8-.4%202.2-.2.6-.5%201-.9%201.4-.4.4-.8.7-1.4.9-.4.2-1%20.4-2.2.4-1.3.1-1.6.1-4.8.1s-3.6%200-4.8-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1-.4-2.2C2.2%2015.6%202.2%2015.2%202.2%2012s0-3.6.1-4.8c.1-1.2.2-1.8.4-2.2.2-.6.5-1%20.9-1.4.4-.4.8-.7%201.4-.9.4-.2%201-.4%202.2-.4C8.4%202.2%208.8%202.2%2012%202.2zm0%201.8c-3.1%200-3.5%200-4.7.1-1.1.1-1.7.2-2.1.4-.5.2-.9.4-1.2.8-.4.4-.6.7-.8%201.2-.2.4-.3%201-.4%202.1C2.7%208.8%202.7%209.2%202.7%2012s0%203.2.1%204.4c.1%201.1.2%201.7.4%202.1.2.5.4.9.8%201.2.4.4.7.6%201.2.8.4.2%201%20.3%202.1.4%201.2.1%201.6.1%204.7.1s3.5%200%204.7-.1c1.1-.1%201.7-.2%202.1-.4.5-.2.9-.4%201.2-.8.4-.4.6-.7.8-1.2.2-.4.3-1%20.4-2.1.1-1.2.1-1.6.1-4.4s0-3.2-.1-4.4c-.1-1.1-.2-1.7-.4-2.1-.2-.5-.4-.9-.8-1.2-.4-.4-.7-.6-1.2-.8-.4-.2-1-.3-2.1-.4C15.5%204%2015.1%204%2012%204zm0%203.1a4.9%204.9%200%201%201%200%209.8%204.9%204.9%200%200%201%200-9.8zm0%208a3.1%203.1%200%201%200%200-6.2%203.1%203.1%200%200%200%200%206.2zm5.1-9.4a1.1%201.1%200%201%201%200%202.3%201.1%201.1%200%200%201%200-2.3z%27/%3E%3C/svg%3E\")}"
     "#dug-rodape i.zap{--ic:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%3E%3Cpath%20d%3D%27M12%202a10%2010%200%200%200-8.6%2015.1L2%2022l5-1.3A10%2010%200%201%200%2012%202zm0%2018.2c-1.5%200-3-.4-4.2-1.2l-.3-.2-3%20.8.8-2.9-.2-.3A8.2%208.2%200%201%201%2012%2020.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8%201c-.1.2-.3.2-.5.1-.7-.3-1.4-.7-2-1.3-.6-.5-1-1.1-1.4-1.8-.1-.2%200-.4.1-.5l.4-.5.3-.4v-.5l-.8-1.9c-.2-.5-.4-.4-.6-.4h-.5c-.2%200-.5.1-.7.3-.6.6-.9%201.4-.9%202.2%200%20.9.4%201.8%201%202.6%201.1%201.6%202.5%202.8%204.2%203.5%201.4.6%202%20.6%202.7.5.8-.1%201.5-.6%201.8-1.3.2-.5.2-.9.1-1-.1-.2-.2-.2-.4-.3z%27/%3E%3C/svg%3E\")}"
-    "[data-testid=stMain] #dug-rodape b:not(#a):not(#b){color:#E3A72F!important;font-weight:700}</style>"
+    "#dug-rodape b:not(#a):not(#b):not(#c){color:#E3A72F!important;font-weight:700}"
+    "[data-testid=stSidebar] #dug-rodape{flex-direction:column;align-items:flex-start;margin-top:1.5rem}</style>"
 )
 
 
-def dsa_rodape():
-    st.html(
+def dsa_rodape(lateral=False):
+    # na aba do assistente vai para a barra lateral: no meio da pagina ficava entre a conversa e o chat
+    (st.sidebar if lateral else st).html(
         _CSS_RODAPE + '<div id="dug-rodape">'
         '<span>Desenvolvido por <b>GBMTECH</b></span>'
         f'<a href="{_INSTA}" target="_blank" rel="noopener"><i class="insta"></i>@gbmtech_</a>'

@@ -34,7 +34,7 @@ Só usa velas fechadas: o que é marcado não muda depois (sem repintura).
   Se o Yahoo falhar, o app mostra esse último dado com um aviso, em vez de ficar em branco.
 - A lua no canto de cima à direita troca o site entre escuro e claro (abre sempre no escuro).
 
-**Agente de IA** (página própria)
+**Assistente Dug Business** (página própria)
 - Chat com o Analista de Liquidez sobre os topos e fundos válidos M15 (dados reais do Yahoo, velas M15).
 - **Analisar com IA:** um time de agentes (notícias do ouro + analista de liquidez) explica o cenário.
 
@@ -67,7 +67,7 @@ streamlit run streamlit_app.py
 | `paginas/scanner.py` | aba Scanner de Liquidez (o simulador) |
 | `grafico/simulador.html` | o simulador (cópia do site publicado) |
 | `grafico_simulador.py` | coloca o simulador direto na página, sem iframe |
-| `paginas/agente.py` | aba Agente de IA (chat e análise) |
+| `paginas/agente.py` | aba Assistente Dug Business (chat e análise) |
 | `comum.py` | dados, gráfico e contexto compartilhados |
 | `agentes.py` | agentes de IA (phidata + Groq) e a metodologia |
 | `liq_engine.py` | motor: estrutura, quebras e topos/fundos válidos (mesmas regras do indicador MT5) |
