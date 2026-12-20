@@ -85,6 +85,7 @@ li.mais{text-align:center;color:var(--mute);font-size:12px;font-weight:600;borde
 .pg[open] summary::after{content:"−"}
 .pg .params{padding:0 0 12px}
 #resetP{display:flex;align-items:center;justify-content:center;margin-top:8px;min-height:36px;width:100%;font-size:13px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer;text-align:center}
+#resetP:disabled{opacity:.45;cursor:default}
 #msg{font-size:13px;color:var(--mute);padding:6px 20px}
 </style>
 </head>
@@ -566,8 +567,10 @@ function buildParams(){
 function marcaPerfil(){const at=perfilAtual();
  $('presets').innerHTML=Object.entries(PERFIS).map(([id,[n]])=>'<button data-p="'+id+'"'+(id===at?' class="on"':'')+'>'+n+'</button>').join('');
  $('presets').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>aplicaPerfil(b.dataset.p)));
- $('perfilInfo').textContent=at?PERFIS[at][1]:'Personalizado: você mudou algum valor.'}
-$('resetP').addEventListener('click',()=>{Object.assign(P,PADRAO);buildParams();compute();draw();panel()});
+ $('perfilInfo').textContent=at?PERFIS[at][1]:'Personalizado: você mudou algum valor.';
+ const igual=Object.keys(PADRAO).every(k=>P[k]===PADRAO[k]),b=$('resetP');
+ b.disabled=igual;b.textContent=igual?'Tudo no padrão':'Voltar ao padrão (inclui alertas)'}
+$('resetP').addEventListener('click',()=>{Object.assign(P,PADRAO);buildParams();compute();draw();panel();const b=$('resetP');b.textContent='Pronto: tudo voltou ao padrão ✓';clearTimeout(b._t);b._t=setTimeout(marcaPerfil,1800)});
 
 // ===================== replay =====================
 let toastT=0;
