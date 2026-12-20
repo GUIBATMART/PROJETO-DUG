@@ -136,7 +136,7 @@ li.mais{text-align:center;color:var(--mute);font-size:12px;font-weight:600;borde
       <p id="perfilInfo"></p>
       <div id="params"></div>
       <button id="resetP">Voltar ao padrão</button>
-      <p class="note">Padrão = mesmos valores do indicador v0.5 do MT5. Mudou, recalcula na hora.</p>
+      <p class="note">Padrão = mesmos valores do indicador v0.5 do MT5. Mudou, recalcula na hora e fica salvo neste aparelho.</p>
     </section>
   </aside>
 </main>
@@ -176,6 +176,9 @@ const FIELDS=[
  ['alertArmed','Alertar POI armado','chk'],
  ['alertSweep','Alertar outras capturas','chk']];
 const PADRAO=Object.assign({},P);
+// ajustes salvos neste aparelho (perfil, numeros e alertas)
+try{const sv=JSON.parse(localStorage.getItem('lps-params')||'null');if(sv)for(const k in PADRAO)if(k in sv&&typeof sv[k]===typeof PADRAO[k])P[k]=sv[k]}catch(e){}
+function salvaP(){try{const igual=Object.keys(PADRAO).every(k=>P[k]===PADRAO[k]);if(igual)localStorage.removeItem('lps-params');else localStorage.setItem('lps-params',JSON.stringify(P))}catch(e){}}
 // grupos do painel (os outros comecam fechados)
 const GRUPOS=[
  ['Alertas',true,['alertValid','alertValidSweep','alertArmed','alertSweep','showHistory']],
@@ -569,7 +572,7 @@ function marcaPerfil(){const at=perfilAtual();
  $('presets').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>aplicaPerfil(b.dataset.p)));
  $('perfilInfo').textContent=at?PERFIS[at][1]:'Personalizado: você mudou algum valor.';
  const igual=Object.keys(PADRAO).every(k=>P[k]===PADRAO[k]),b=$('resetP');
- b.disabled=igual;b.textContent=igual?'Tudo no padrão':'Voltar ao padrão (inclui alertas)'}
+ b.disabled=igual;b.textContent=igual?'Tudo no padrão':'Voltar ao padrão (inclui alertas)';salvaP()}
 $('resetP').addEventListener('click',()=>{Object.assign(P,PADRAO);buildParams();compute();draw();panel();const b=$('resetP');b.textContent='Pronto: tudo voltou ao padrão ✓';clearTimeout(b._t);b._t=setTimeout(marcaPerfil,1800)});
 
 // ===================== replay =====================
