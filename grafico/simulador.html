@@ -149,13 +149,13 @@ const P={swingMode:'q',swingL:3,swingR:3,majorL:20,majorR:8,tolMode:'atr',tolAtr
  validOn:true,validOnlyBos:false,onlyValid:false,showValid:true,alertValid:true,alertValidSweep:true,
  requireChoch:true,poiSrc:'bos',obMode:'last',obLook:3,capToChoch:36,chochToBos:48,expiry:360,exprAtr:0.25,premium:true,
  showHistory:true,alertArmed:false,alertSweep:false,
- poiModel:'ob',n123Tf:'60',n123Win:120};
+ poiModel:'ob',n123Tf:'all',n123Win:120};
 const FIELDS=[
  ['validOn','Marcar topo/fundo válido (N)','chk'],
  ['validOnlyBos','Válido só a favor da tendência','chk'],
  ['onlyValid','Setups só após captura de válido','chk'],
  ['poiModel','Modelo de POI','sel',[['ob','CHoCH+BOS'],['n123','1-2-3'],['p27','POI 2027']]],
- ['n123Tf','1-2-3 / 2027: tempo gráfico','sel',[['60','M1'],['120','M2'],['300','M5']]],
+ ['n123Tf','1-2-3 / 2027: tempo gráfico','sel',[['all','M1+M2+M5'],['60','M1'],['120','M2'],['300','M5']]],
  ['n123Win','1-2-3 / 2027: procurar até (velas)','num',1],
  ['tolAtr','Tolerância EQH/EQL (× ATR)','num',0.01],
  ['swingMode','Swings','sel',[['q','qualidade'],['f','fractal 3/3']]],
@@ -438,13 +438,21 @@ function load(base,label){
 function compute(){
  const t0=performance.now();
  D.sc=structure(D.rc);D.liq=liquidity(D.rc,D.sc);D.ss=structure(D.rs);
- if(P.poiModel==='n123'||P.poiModel==='p27'){const sp=Math.max(+P.n123Tf,D.secE);D.secP=sp;D.rp=sp===D.secE?D.re:sp===D.secS?D.rs:agg(D.base,sp);
-  D.setups=setups123(D.rc,D.secC,D.liq,D.sc,D.rp,sp,D.re,D.secE)}
+ if(P.poiModel==='n123'||P.poiModel==='p27'){
+  // M1+M2+M5: procura nos tres e junta; o mesmo padrao visto em mais de um tempo grafico fica so no menor
+  const tfs=P.n123Tf==='all'?[60,120,300]:[+P.n123Tf],vistos=new Set(),todos=[];
+  for(const tf of tfs){const sp=Math.max(tf,D.secE);if(vistos.has(sp))continue;vistos.add(sp);
+   const rp=sp===D.secE?D.re:sp===D.secS?D.rs:agg(D.base,sp);D.secP=sp;
+   for(const x of setups123(D.rc,D.secC,D.liq,D.sc,rp,sp,D.re,D.secE)){x.secP=sp;
+    const lo=Math.min(x.proximal,x.distal),hi=Math.max(x.proximal,x.distal);
+    if(todos.some(y=>y.dir===x.dir&&Math.abs(y.armed-x.armed)<=7200&&Math.min(y.proximal,y.distal)<=hi&&Math.max(y.proximal,y.distal)>=lo))continue;
+    todos.push(x)}}
+  D.setups=todos.sort((a,b)=>a.armed-b.armed)}
  else D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
  D.alerts=[];
  for(const s of D.setups){const side=s.dir<0?'VENDA':'COMPRA',z=fmt(Math.min(s.proximal,s.distal))+'–'+fmt(Math.max(s.proximal,s.distal));
-  const mod=s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS',lv2=s.dir<0?'topo':'fundo';
-  D.alerts.push({k:s.armed,s,type:'armed',ti:side+' · POI armado',de:mod+' · '+z+' · nota '+grade(s.score)+' ('+s.score+')',txt:side+' | POI armado ('+(s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
+  const mod=s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[s.secP||D.secP]||''):'CHoCH+BOS',lv2=s.dir<0?'topo':'fundo';
+  D.alerts.push({k:s.armed,s,type:'armed',ti:side+' · POI armado',de:mod+' · '+z+' · nota '+grade(s.score)+' ('+s.score+')',txt:side+' | POI armado ('+(s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[s.secP||D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
   if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',ti:side+' · retorno ao POI '+z,
    de:'nota '+grade(s.score)+' ('+s.score+') · stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)+(s.liqValid?' · após captura do '+lv2+' válido':''),txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
  for(const e of D.liq.events){const lv=(e.isHigh?'topo':'fundo');
@@ -560,7 +568,7 @@ function panel(){
  $('setups').innerHTML=sv.slice(0,limS).map(o=>{const s=st(o),z=fmt(Math.min(o.s.proximal,o.s.distal))+'–'+fmt(Math.max(o.s.proximal,o.s.distal));
   return '<li data-i="'+o.i+'"'+(o.i===sel?' class="sel"':'')+'><div class="l1"><span class="lado '+(o.s.dir<0?'sell">VENDA':'buy">COMPRA')+'</span>'
   +'<span class="nota '+(o.s.dir<0?'sell':'buy')+'">'+grade(o.s.score)+' ('+o.s.score+')</span><span class="st '+s+'">'+lab[s]+'</span></div>'
-  +'<div class="l2">'+ts(o.s.bosTime)+' · POI '+z+' · stop '+fmt(o.s.ext)+(o.s.liqValid?' · após captura de válido':'')+'</div></li>'}).join('')
+  +'<div class="l2">'+ts(o.s.bosTime)+(o.s.secP?' · '+({60:'M1',120:'M2',300:'M5'}[o.s.secP]||''):'')+' · POI '+z+' · stop '+fmt(o.s.ext)+(o.s.liqValid?' · após captura de válido':'')+'</div></li>'}).join('')
   +mais(limS,sv.length,'s')||'<li><span class="d">Nenhum setup ainda.</span></li>';
  const ic={valid:'●',vsweep:'↯',sweep:'↯',armed:'◆',touch:'◎'};
  const todos=D.alerts.filter(a=>a.k<=T&&wantAlert(a)).reverse(),al=todos.slice(0,limA);let ult=null,h='';

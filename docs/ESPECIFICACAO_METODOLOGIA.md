@@ -365,3 +365,13 @@ Modelo "POI 2027" em Parâmetros → POI → Modelo de POI (o 1-2-3 e o CHoCH+BO
   `POI expira (min)`. Tempo gráfico padrão M1 (M2/M5 como opção) e janela de 120 velas (campo "procurar até").
 - No gráfico: números 1 a 5 e as linhas "BOS (1-2-3)", "CHoCH (4)" e "quebra do 3 (5)".
 - MT5: fica para depois da aprovação do operador no replay (v0.6).
+
+### 13.6 Respostas do operador (23/12/2026)
+
+1. Caixa = **todas as velas da puxada 4**, só os pavios da mínima (demanda) / da máxima (oferta). Confirma o 13.5.
+2. Entrada no **reteste da região, no começo da caixa** (borda). Confirma o 13.5.
+3. **Todos os tempos gráficos (M1, M2 e M5)** — os POIs mais precisos são nesses. Agora o padrão do simulador é
+   "M1+M2+M5": procura nos três e junta; se o mesmo POI aparece em mais de um (mesma direção, zonas que se cruzam e
+   armados com até 2 h de diferença), fica só o do menor tempo gráfico. Cada setup mostra em qual TF foi achado.
+4. Pergunta sobre invalidação não ficou clara para ele. Reformulada: "depois de formado o POI, se uma vela **fechar**
+   abaixo da mínima da puxada 4 (fundo da caixa) — acima da máxima na oferta —, o POI deixa de valer?"
