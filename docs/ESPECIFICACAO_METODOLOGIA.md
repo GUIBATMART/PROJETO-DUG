@@ -352,3 +352,16 @@ Isso responde as perguntas 1, 4 (vira o modelo principal desse tipo) e 5 da seç
 3. Tempo gráfico: M1, M2 ou M5 (o título dos prints anteriores dizia "1, 2 ou 5 min")?
 4. Prazo: quantas velas no máximo entre a captura do válido e a quebra do 3 (pernada 5)?
 5. Invalida se uma vela fechar abaixo da mínima da 4?
+
+### 13.5 No simulador (22/12/2026) — escolhas provisórias
+
+Modelo "POI 2027" em Parâmetros → POI → Modelo de POI (o 1-2-3 e o CHoCH+BOS continuam como opção).
+
+- Só depois de captura de topo/fundo **válido** do M15; procura na pernada que vem depois da captura.
+- BOS do 1-2-3: uma vela entre o 1 e o 3 **fecha** além do 1. CHoCH (4): uma vela **fecha** além do 2.
+  Quebra do 3 (5): uma vela **fecha** além do 3.
+- Caixa: do extremo da puxada 4 até o corpo mais próximo dele entre as velas da puxada (só pavios).
+- Entrada no toque na borda da caixa; stop além do extremo da 4; invalida se uma vela fechar além do extremo; expira em
+  `POI expira (min)`. Tempo gráfico padrão M1 (M2/M5 como opção) e janela de 120 velas (campo "procurar até").
+- No gráfico: números 1 a 5 e as linhas "BOS (1-2-3)", "CHoCH (4)" e "quebra do 3 (5)".
+- MT5: fica para depois da aprovação do operador no replay (v0.6).
