@@ -155,7 +155,7 @@ const FIELDS=[
  ['validOnlyBos','Válido só a favor da tendência','chk'],
  ['onlyValid','Setups só após captura de válido','chk'],
  ['poiModel','Modelo de POI','sel',[['ob','CHoCH+BOS'],['n123','1-2-3'],['p27','POI 2027']]],
- ['n123Tf','1-2-3 / 2027: tempo gráfico','sel',[['all','M1+M2+M5'],['60','M1'],['120','M2'],['300','M5']]],
+ ['n123Tf','1-2-3 / 2027: tempo gráfico','sel',[['all','M1+M2+M5'],['60','M1'],['120','M2'],['300','M5'],['900','M15']]],
  ['n123Win','1-2-3 / 2027: procurar até (velas)','num',1],
  ['tolAtr','Tolerância EQH/EQL (× ATR)','num',0.01],
  ['swingMode','Swings','sel',[['q','qualidade'],['f','fractal 3/3']]],
@@ -351,7 +351,10 @@ function setups123(rc,secC,liq,sc,rp,secP,re,secE){
   const dir=e.isHigh?-1:1,tc=e.time;if(tc<rp[0].t)continue;
   const i0=findIdx(rp,tc);if(i0>=np)continue;const iEnd=Math.min(np-1,i0+P.n123Win);
   const sw=SW.filter(w=>w.idx>=i0&&w.idx<=iEnd);
-  const hv=k=>dir>0?rp[k].h:rp[k].l,lv=k=>dir>0?rp[k].l:rp[k].h;   // hv: lado do 1 e do 3; lv: lado do 2
+  const bH=k=>Math.max(rp[k].o,rp[k].c),bL=k=>Math.min(rp[k].o,rp[k].c);
+  // hv: lado do 1 e do 3; lv: lado do 2. No POI 2027 os niveis sao pelo corpo da vela (operador, 23/12)
+  const hv=S27?(k=>dir>0?bH(k):bL(k)):(k=>dir>0?rp[k].h:rp[k].l),lv=S27?(k=>dir>0?bL(k):bH(k)):(k=>dir>0?rp[k].l:rp[k].h);
+  const wl=k=>dir>0?rp[k].l:rp[k].h;   // pavio do extremo
   let hit=null;
   for(let a=0;a+2<sw.length&&!hit;a++){
    const A=sw[a],B=sw[a+1],C=sw[a+2];
@@ -367,10 +370,10 @@ function setups123(rc,secC,liq,sc,rp,secP,re,secE){
      break}}}
   if(!hit)continue;
   const {A,B,C,m,swept,jb,jBos}=hit;used.add(dir+':'+C.idx);fimAnt[dir]=jb;
-  let proximal=hv(C.idx);const distal=lv(m),ext=distal;
-  if(S27){let corpo=dir>0?Infinity:-Infinity;                          // pavios da puxada 4: do extremo ate o corpo mais proximo dele
-   for(let k=C.idx+1;k<=m;k++){const cb=dir>0?Math.min(rp[k].o,rp[k].c):Math.max(rp[k].o,rp[k].c);corpo=dir>0?Math.min(corpo,cb):Math.max(corpo,cb)}
-   proximal=corpo}
+  let proximal=hv(C.idx),i4=C.idx;const distal=S27?wl(m):lv(m),ext=distal;
+  if(S27){// caixa = todas as velas da puxada 4: topo no CORPO da primeira vela da puxada (sem pavio), fundo no PAVIO da minima
+   i4=C.idx+1;for(let k=C.idx;k<=m;k++)if(dir>0?rp[k].c<rp[k].o:rp[k].c>rp[k].o){i4=k;break}
+   proximal=dir>0?bH(i4):bL(i4)}
   let fvg=false;for(let k=m+1;k<jb&&k+1<np;k++)if((dir<0&&rp[k+1].h<rp[k-1].l)||(dir>0&&rp[k+1].l>rp[k-1].h)){fvg=true;break}
   let ic=findIdx(rc,tc);if(ic>=nc)ic=nc-1;
   const trendCtx=ic>0?sc.trend[ic-1]:0,expressive=Math.abs(e.price-e.level)>=P.exprAtr*atrC[ic];
@@ -388,10 +391,10 @@ function setups123(rc,secC,liq,sc,rp,secP,re,secE){
    for(let j=j0;j<ne;j++){const hitS=dir<0?re[j].h>=ext:re[j].l<=ext,hitT=j>j0&&(dir<0?re[j].l<=tgt:re[j].h>=tgt);
     if(hitS){res={win:false,t:re[j].t+secE};break}if(hitT){res={win:true,t:re[j].t+secE};break}}}
   out.push({model:'n123',p27:S27,dir,captureTime:tc,liqLevel:e.level,liqTouches:e.touches,liqMajor:e.major,liqValid:e.valid,ext,expressive,trendCtx,
-   pts:[[rp[A.idx].t,hv(A.idx),'1'],[rp[B.idx].t,lv(B.idx),'2'],[rp[C.idx].t,hv(C.idx),'3']].concat(S27?[[rp[m].t,lv(m),'4'],[rp[jb].t,hv(jb),'5']]:[]),
+   pts:[[rp[A.idx].t,hv(A.idx),'1'],[rp[B.idx].t,lv(B.idx),'2'],[rp[C.idx].t,hv(C.idx),'3']].concat(S27?[[rp[m].t,wl(m),'4'],[rp[jb].t,hv(jb),'5']]:[]),
    lvl1:hv(A.idx),t1:rp[A.idx].t,bos13T:jBos>=0?rp[jBos].t:0,
    lvl2:lv(B.idx),t2:rp[B.idx].t,sweepT:rp[swept].t,lvl3:hv(C.idx),t3:rp[C.idx].t,
-   bosTime:rp[jb].t,obTime:rp[C.idx].t,proximal,distal,fvg,armed,state:st,endT,touchT,score,res})}
+   bosTime:rp[jb].t,obTime:rp[i4].t,proximal,distal,fvg,armed,state:st,endT,touchT,score,res})}
  out.sort((a,b)=>a.armed-b.armed);
  return out}
 
@@ -451,8 +454,8 @@ function compute(){
  else D.setups=setups(D.rc,D.secC,D.liq,D.sc,D.rs,D.secS,D.ss,D.re,D.secE);
  D.alerts=[];
  for(const s of D.setups){const side=s.dir<0?'VENDA':'COMPRA',z=fmt(Math.min(s.proximal,s.distal))+'–'+fmt(Math.max(s.proximal,s.distal));
-  const mod=s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[s.secP||D.secP]||''):'CHoCH+BOS',lv2=s.dir<0?'topo':'fundo';
-  D.alerts.push({k:s.armed,s,type:'armed',ti:side+' · POI armado',de:mod+' · '+z+' · nota '+grade(s.score)+' ('+s.score+')',txt:side+' | POI armado ('+(s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5'}[s.secP||D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
+  const mod=s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5',900:'M15'}[s.secP||D.secP]||''):'CHoCH+BOS',lv2=s.dir<0?'topo':'fundo';
+  D.alerts.push({k:s.armed,s,type:'armed',ti:side+' · POI armado',de:mod+' · '+z+' · nota '+grade(s.score)+' ('+s.score+')',txt:side+' | POI armado ('+(s.model==='n123'?(s.p27?'POI 2027 ':'1-2-3 ')+({60:'M1',120:'M2',300:'M5',900:'M15'}[s.secP||D.secP]||''):'CHoCH+BOS')+') '+z+' | nota '+grade(s.score)+' ('+s.score+')'});
   if(s.state==='touched')D.alerts.push({k:s.endT,s,type:'touch',ti:side+' · retorno ao POI '+z,
    de:'nota '+grade(s.score)+' ('+s.score+') · stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)+(s.liqValid?' · após captura do '+lv2+' válido':''),txt:side+' | RETORNO AO POI '+z+' | nota '+grade(s.score)+' ('+s.score+')'+(s.liqValid?' | após captura do '+(s.dir<0?'topo':'fundo')+' válido':'')+' | stop '+(s.dir<0?'acima de ':'abaixo de ')+fmt(s.ext)})}
  for(const e of D.liq.events){const lv=(e.isHigh?'topo':'fundo');
@@ -568,7 +571,7 @@ function panel(){
  $('setups').innerHTML=sv.slice(0,limS).map(o=>{const s=st(o),z=fmt(Math.min(o.s.proximal,o.s.distal))+'–'+fmt(Math.max(o.s.proximal,o.s.distal));
   return '<li data-i="'+o.i+'"'+(o.i===sel?' class="sel"':'')+'><div class="l1"><span class="lado '+(o.s.dir<0?'sell">VENDA':'buy">COMPRA')+'</span>'
   +'<span class="nota '+(o.s.dir<0?'sell':'buy')+'">'+grade(o.s.score)+' ('+o.s.score+')</span><span class="st '+s+'">'+lab[s]+'</span></div>'
-  +'<div class="l2">'+ts(o.s.bosTime)+(o.s.secP?' · '+({60:'M1',120:'M2',300:'M5'}[o.s.secP]||''):'')+' · POI '+z+' · stop '+fmt(o.s.ext)+(o.s.liqValid?' · após captura de válido':'')+'</div></li>'}).join('')
+  +'<div class="l2">'+ts(o.s.bosTime)+(o.s.secP?' · '+({60:'M1',120:'M2',300:'M5',900:'M15'}[o.s.secP]||''):'')+' · POI '+z+' · stop '+fmt(o.s.ext)+(o.s.liqValid?' · após captura de válido':'')+'</div></li>'}).join('')
   +mais(limS,sv.length,'s')||'<li><span class="d">Nenhum setup ainda.</span></li>';
  const ic={valid:'●',vsweep:'↯',sweep:'↯',armed:'◆',touch:'◎'};
  const todos=D.alerts.filter(a=>a.k<=T&&wantAlert(a)).reverse(),al=todos.slice(0,limA);let ult=null,h='';

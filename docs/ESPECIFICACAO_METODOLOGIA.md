@@ -375,3 +375,15 @@ Modelo "POI 2027" em Parâmetros → POI → Modelo de POI (o 1-2-3 e o CHoCH+BO
    armados com até 2 h de diferença), fica só o do menor tempo gráfico. Cada setup mostra em qual TF foi achado.
 4. Pergunta sobre invalidação não ficou clara para ele. Reformulada: "depois de formado o POI, se uma vela **fechar**
    abaixo da mínima da puxada 4 (fundo da caixa) — acima da máxima na oferta —, o POI deixa de valer?"
+
+### 13.7 Correção da caixa (operador, 23/12/2026) — `exemplo_xauusd_m15.png`
+
+*"Marcar todas as velas da pernada 4; no caso do POI de demanda compreender não só o corpo da vela, mas também os
+pavios; a parte de cima da caixa, que é o começo da pernada 4, marcar somente o corpo da vela sem pavio."*
+
+- Caixa (compra): **topo = corpo da primeira vela da puxada 4** (a primeira vela de baixa depois do 3; sem pavio);
+  **fundo = pavio da mínima** da puxada 4. Venda: espelho (fundo no corpo da primeira vela de alta, topo no pavio da máxima).
+- No exemplo dele (XAUUSD M15) o topo 3 só fica acima do topo 1 contando o **corpo** (pelo pavio o 1 é mais alto).
+  Por isso, no POI 2027, os níveis 1, 2 e 3 passaram a ser medidos pelo corpo das velas, e as quebras por fechamento.
+- O exemplo é em **M15**: adicionado M15 como opção de tempo gráfico (o padrão continua M1+M2+M5).
+- Pergunta 4 (invalidação): mandada em PDF com desenho; resposta pendente.
