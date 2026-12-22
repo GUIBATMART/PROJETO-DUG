@@ -305,3 +305,50 @@ O operador do projeto mandou programar já, enquanto as perguntas da 12.4 não t
 - Dois padrões da mesma direção não se encavalam (o próximo começa depois da quebra do anterior).
 - Nota: tendência do M15 (±1), captura expressiva, liquidez com 3+ toques, topo/fundo válido, FVG na perna da quebra,
   vela da quebra a favor (+1 cada).
+
+## 13. POI 2027 — regras do operador (22/12/2026)
+
+Material: `docs/exemplos_operador/poi_2027/POI2027_print.png` (desenho "POI2027" com as regras escritas) e a mensagem:
+*"preciso que localize esse POI após a captura de topo válido, na pernada de baixa pós captura, mesma coisa para fundo,
+pós captura de fundo válido na pernada pra cima. Preciso que localize primeiro os topos e fundos válidos e assim após a
+captura dos mesmos esperar formação do POI."* Pedido final: rodar no MetaTrader 5.
+
+### 13.1 Regras (texto do operador)
+
+**POI de demanda (compra)**
+1. Pernadas 1, 2 e 3 obrigatoriamente formam um BOS.
+2. Pernada 4 obrigatoriamente faz um CHoCH.
+3. Pernada 5 obrigatoriamente quebra o topo 3.
+4. Todas as quebras feitas com o corpo da vela.
+5. Região de POI formada pelas velas da puxada 4, compreendendo somente os pavios de baixo.
+
+**POI de oferta (venda):** espelho — 1, 2, 3 formam BOS de baixa; a 4 faz CHoCH (passa acima do topo 2);
+a 5 quebra o fundo 3; POI nos pavios de cima das velas da puxada 4.
+
+### 13.2 Leitura (compra)
+
+- Sequência: topo 1 → fundo 2 → topo 3, com o **corpo** de uma vela fechando acima do topo 1 (BOS).
+- Puxada 4: o preço cai e uma vela **fecha** abaixo do fundo 2 (CHoCH).
+- Pernada 5: o preço sobe e uma vela **fecha** acima do topo 3. O POI fica confirmado aqui.
+- Caixa do POI: da **mínima da puxada 4** até o **menor corpo** das velas dessa puxada (só a região dos pavios).
+- Contexto: só vale depois da **captura de um fundo válido** (M15), na pernada de alta que vem depois da captura.
+
+### 13.3 O que muda em relação ao 1-2-3 da v0.5 (seção 12)
+
+| v0.5 (1-2-3) | POI 2027 |
+|---|---|
+| Topo 3 acima do topo 1 (preço) | Topo 3 rompe o topo 1 com **fechamento** (BOS) |
+| Correção captura o fundo 2 por **pavio** | Puxada 4 **fecha** abaixo do fundo 2 (CHoCH) |
+| Quebra do 3 por fechamento | Igual |
+| Caixa do topo 3 até a mínima da correção | Caixa **só nos pavios** da puxada 4 (bem mais estreita) |
+| Depois de qualquer captura (opção só válido) | **Só** depois de captura de topo/fundo válido |
+
+Isso responde as perguntas 1, 4 (vira o modelo principal desse tipo) e 5 da seção 12.4.
+
+### 13.4 Perguntas que ainda faltam
+
+1. Caixa: "pavios de baixo" é só a vela da mínima da puxada 4, ou todas as velas da puxada (da mínima até o menor corpo)?
+2. Entrada no toque no topo da caixa (borda dos pavios)? Stop abaixo da mínima da 4?
+3. Tempo gráfico: M1, M2 ou M5 (o título dos prints anteriores dizia "1, 2 ou 5 min")?
+4. Prazo: quantas velas no máximo entre a captura do válido e a quebra do 3 (pernada 5)?
+5. Invalida se uma vela fechar abaixo da mínima da 4?
