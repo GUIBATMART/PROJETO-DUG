@@ -218,7 +218,7 @@ Nota: **A+** ≥ 5, **A** ≥ 3, **B** abaixo. `MinScoreAlert` filtra os alertas
 - Push no celular: ative `Notificação no celular` e configure o MetaQuotes ID em *Ferramentas → Opções → Notificações*.
 - Recalcula no fechamento de cada vela M1. Alerta só eventos que acabaram de acontecer; **nunca** alerta histórico ao carregar o indicador.
 
-### Avisos no Discord e/ou Telegram (Etapa 6)
+### Avisos no Discord, Telegram e/ou e-mail (Etapa 6)
 
 No MT5 o indicador não pode acessar a internet. Por isso: o indicador grava cada alerta numa fila
 (`MQL5/Files/LiqScanner_avisos.txt`) e o EA **`LiqScannerAvisos`** lê a fila e envia.
@@ -230,21 +230,32 @@ O EA **não opera**: não tem nenhuma função de ordem.
   para o seu bot e pegue o **chat ID** abrindo `https://api.telegram.org/bot<TOKEN>/getUpdates` no navegador
   (campo `"chat":{"id": ...}`).
 
+- **E-mail:** usa o envio de e-mail do próprio MT5 (veja o passo 2b). Com Gmail, crie uma **senha de app**
+  em *Conta Google → Segurança → Verificação em duas etapas → Senhas de app* (a senha normal não funciona).
+
 **2. Liberar a internet no MT5**
 - **Ferramentas → Opções → Expert Advisors → Permitir WebRequest para as URLs listadas** e adicione
   `https://discord.com` e/ou `https://api.telegram.org`.
 
+**2b. Configurar o e-mail no MT5** (só se for usar e-mail)
+- **Ferramentas → Opções → E-mail**: marque **Habilitar** e preencha:
+  - Servidor SMTP: `smtp.gmail.com:465` (Gmail) — ou o do seu provedor;
+  - Login: seu e-mail; Senha: a **senha de app**;
+  - De: seu e-mail; Para: o e-mail que vai receber os alertas.
+- Clique em **Teste**: tem que chegar um e-mail. Se não chegar, o EA também não vai conseguir.
+
 **3. Instalar o EA**
 - Copie `MQL5/Experts/LiquidityPOIScanner/LiqScannerAvisos.mq5` para a pasta `MQL5/Experts/` do MT5 e compile (F7).
 - Arraste o EA para **outro gráfico** (o EA e o indicador não precisam estar no mesmo) e cole o webhook e/ou
-  o token + chat ID. Ative **Algo Trading** (o botão só libera o EA rodar; ele não manda ordens).
+  o token + chat ID e/ou ponha `Mandar por e-mail` = **true**. Ative **Algo Trading** (o botão só libera o EA rodar; ele não manda ordens).
 - Ao iniciar ele manda uma **mensagem de teste**. Se não chegar, veja a aba **Experts** do MT5.
 
 **4. Ligar no indicador**
-- Nas entradas do `LiquidityPOIScanner`, grupo **Alertas**: `Enviar para Discord/Telegram` = **true**.
+- Nas entradas do `LiquidityPOIScanner`, grupo **Alertas**: `Enviar para Discord/Telegram/e-mail` = **true**.
+- No e-mail, alertas que chegam juntos vão num e-mail só (no máximo um a cada 15 s, ajustável).
 - Os alertas que vão para lá são os mesmos da janela de alerta (válido formado, captura do válido, X amarelo…).
 
-Cuidados: o webhook e o token são **senhas**. Não poste em lugar público nem suba para o GitHub.
+Cuidados: o webhook, o token e a senha de app do e-mail são **senhas**. Não poste em lugar público nem suba para o GitHub.
 O MT5 precisa ficar aberto (no PC ou numa VPS) para os avisos saírem.
 
 ### Validação com operações reais
@@ -269,7 +280,7 @@ Compare com suas operações reais para calibrar os parâmetros.
 - **Captura com fechamento além do nível:** pergunta enviada ao Cleverson (captura ou rompimento?).
   Até a resposta, o app e o indicador aceitam os dois jeitos e marcam qual foi (pavio / fechou além).
 - **Avisos fora do MT5:** EA `LiqScannerAvisos` pronto para Discord e Telegram (ainda não compilado/testado no MT5).
-  E-mail ficou de fora por enquanto.
+  E-mail adicionado na v0.20 do EA (usa o e-mail configurado no MT5).
 
 # Roadmap
 

@@ -114,7 +114,7 @@ input bool                InpPopup            = true;         // Janela de alert
 input bool                InpPush             = false;        // Notificacao no celular (push)
 input bool                InpSound            = false;        // Som
 input string              InpSoundFile        = "alert.wav";  // Arquivo de som
-input bool                InpQueue            = false;        // Enviar para Discord/Telegram (precisa do EA LiqScannerAvisos)
+input bool                InpQueue            = false;        // Enviar para Discord/Telegram/e-mail (precisa do EA LiqScannerAvisos)
 input string              InpQueueFile        = "LiqScanner_avisos.txt"; // Fila de avisos (MQL5/Files)
 
 input group "=== Exportacao / testes ==="

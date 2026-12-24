@@ -1,7 +1,7 @@
 //+------------------------------------------------------------------+
 //| LiqScannerAvisos.mq5                                             |
 //| Etapa 6 - envia os alertas do Scanner de Liquidez e POI para o   |
-//| Discord (webhook) e/ou o Telegram (bot).                         |
+//| Discord (webhook), o Telegram (bot) e/ou o e-mail do MT5.        |
 //|                                                                  |
 //| Por que um EA? No MT5 indicador nao pode usar WebRequest.        |
 //| O indicador grava cada alerta numa fila (MQL5/Files) e este EA   |
@@ -11,10 +11,12 @@
 //| "Permitir WebRequest para as URLs listadas" e adicione:          |
 //|   https://discord.com        (Discord)                           |
 //|   https://api.telegram.org   (Telegram)                          |
+//| E-mail: Ferramentas -> Opcoes -> E-mail (servidor SMTP, login,   |
+//| senha, de e para) e marque "Habilitar". Use o botao Teste la.   |
 //+------------------------------------------------------------------+
 #property copyright   "Projeto Scanner de Liquidez e POI"
-#property version     "0.10"
-#property description "Envia os alertas do Scanner de Liquidez e POI para Discord e/ou Telegram."
+#property version     "0.20"
+#property description "Envia os alertas do Scanner de Liquidez e POI para Discord, Telegram e/ou e-mail."
 #property description "Nao opera: nenhuma ordem e enviada."
 
 input group "=== Discord ==="
@@ -24,6 +26,11 @@ input group "=== Telegram ==="
 input string InpTelegramToken  = "";      // Token do bot (@BotFather)
 input string InpTelegramChatId = "";      // ID do chat que recebe
 
+input group "=== E-mail ==="
+input bool   InpEmail          = false;   // Mandar por e-mail (configure em Ferramentas -> Opcoes -> E-mail)
+input string InpEmailSubject   = "Scanner Dug Business"; // Inicio do assunto do e-mail
+input int    InpEmailGapSec    = 15;      // Espera minima entre e-mails (os alertas do meio vao juntos)
+
 input group "=== Fila ==="
 input string InpQueueFile      = "LiqScanner_avisos.txt"; // Mesmo nome do input do indicador
 input bool   InpSendTest       = true;    // Mandar uma mensagem de teste ao iniciar
@@ -32,7 +39,9 @@ input int    InpPollSeconds    = 2;       // Ler a fila a cada N segundos
 long   g_pos = 0;          // ate onde a fila ja foi lida (bytes)
 string g_qDiscord[];       // mensagens ainda nao enviadas ao Discord
 string g_qTelegram[];      // mensagens ainda nao enviadas ao Telegram
-int    g_triesDiscord = 0, g_triesTelegram = 0;   // tentativas seguidas que falharam
+string g_qEmail[];          // mensagens ainda nao enviadas por e-mail
+int    g_triesDiscord = 0, g_triesTelegram = 0, g_triesEmail = 0;   // tentativas seguidas que falharam
+datetime g_lastEmail = 0;   // hora do ultimo e-mail enviado
 
 //+------------------------------------------------------------------+
 string JsonEscape(const string s)
@@ -72,6 +81,44 @@ int PostJson(const string url, const string json)
 
 bool HasDiscord()  { return(StringLen(InpDiscordWebhook) > 0); }
 bool HasTelegram() { return(StringLen(InpTelegramToken) > 0 && StringLen(InpTelegramChatId) > 0); }
+bool HasEmail()    { return(InpEmail); }
+
+bool SendEmail(const string subject, const string body)
+  {
+   ResetLastError();
+   if(SendMail(subject, body))
+      return(true);
+   Print("Avisos: e-mail falhou (erro ", GetLastError(), "). Confira Ferramentas -> Opcoes -> E-mail: ",
+         "\"Habilitar\" marcado, servidor SMTP, login, senha, de e para. O botao Teste de la precisa funcionar.");
+   return(false);
+  }
+
+//--- junta tudo o que esta na fila num e-mail so (o MT5 nao gosta de muitos e-mails seguidos)
+void DrainEmail()
+  {
+   int n = ArraySize(g_qEmail);
+   if(n == 0 || TimeLocal() - g_lastEmail < MathMax(5, InpEmailGapSec))
+      return;
+   string subject = InpEmailSubject + ": " + (n == 1 ? g_qEmail[0] : IntegerToString(n) + " alertas");
+   if(StringLen(subject) > 120)
+      subject = StringSubstr(subject, 0, 117) + "...";
+   string body = "";
+   for(int i = 0; i < n; i++)
+      body += g_qEmail[i] + "\r\n";
+   body += "\r\n--\r\nScanner de Liquidez e POI (" + AccountInfoString(ACCOUNT_SERVER) + "). Nao e recomendacao de investimento.";
+   g_lastEmail = TimeLocal();
+   if(SendEmail(subject, body))
+     {
+      ArrayResize(g_qEmail, 0);
+      g_triesEmail = 0;
+     }
+   else if(++g_triesEmail >= 5)
+     {
+      Print("Avisos: desisti do e-mail depois de 5 tentativas (", n, " alertas descartados).");
+      ArrayResize(g_qEmail, 0);
+      g_triesEmail = 0;
+     }
+  }
 
 bool SendDiscord(const string msg)
   {
@@ -138,6 +185,8 @@ void ReadQueue()
             Push(g_qDiscord, line);
          if(HasTelegram())
             Push(g_qTelegram, line);
+         if(HasEmail())
+            Push(g_qEmail, line);
         }
       g_pos = (long)FileTell(h);
      }
@@ -147,9 +196,9 @@ void ReadQueue()
 //+------------------------------------------------------------------+
 int OnInit()
   {
-   if(!HasDiscord() && !HasTelegram())
+   if(!HasDiscord() && !HasTelegram() && !HasEmail())
      {
-      Alert("LiqScannerAvisos: preencha o webhook do Discord e/ou o token + chat ID do Telegram.");
+      Alert("LiqScannerAvisos: preencha o webhook do Discord, o token + chat ID do Telegram e/ou ligue o e-mail.");
       return(INIT_PARAMETERS_INCORRECT);
      }
    // comeca do fim da fila: nao reenvia alertas antigos
@@ -166,6 +215,11 @@ int OnInit()
          Print("Avisos: teste no Discord ", SendDiscord(teste) ? "OK" : "FALHOU (veja a mensagem acima)");
       if(HasTelegram())
          Print("Avisos: teste no Telegram ", SendTelegram(teste) ? "OK" : "FALHOU (veja a mensagem acima)");
+      if(HasEmail())
+        {
+         Print("Avisos: teste por e-mail ", SendEmail(InpEmailSubject + ": avisos ligados", teste) ? "OK" : "FALHOU (veja a mensagem acima)");
+         g_lastEmail = TimeLocal();
+        }
      }
    EventSetTimer(MathMax(1, InpPollSeconds));
    return(INIT_SUCCEEDED);
@@ -183,6 +237,8 @@ void OnTimer()
       Drain(g_qDiscord, g_triesDiscord, true);
    if(HasTelegram())
       Drain(g_qTelegram, g_triesTelegram, false);
+   if(HasEmail())
+      DrainEmail();
   }
 
 void OnTick()
